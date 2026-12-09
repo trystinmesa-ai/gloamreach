@@ -9,6 +9,7 @@ import { itemIcon, statusIcon, uiIcon } from '../art/icons.js';
 import { useDraughtInCombat, combatActive } from './combat.js';
 import { getMeta, saveMeta, CHAR_ORDER } from '../core/meta.js';
 import { ACTS } from '../content/acts.js';
+import * as Cloud from '../core/cloud.js';
 
 export const rerender = () => window.dispatchEvent(new Event('gloam:render'));
 
@@ -183,6 +184,7 @@ export function settingsSheet() {
   drawSpeed();
   const shakeBtn = h('button', { class: 'tab' + (st.shake ? ' on' : ''), onclick: () => { st.shake = !st.shake; window.__shake = st.shake; saveMeta(); shakeBtn.classList.toggle('on', st.shake); shakeBtn.textContent = st.shake ? 'Screen shake: on' : 'Screen shake: off'; } }, st.shake ? 'Screen shake: on' : 'Screen shake: off');
   body.append(h('h3', null, 'Animation speed'), speedRow, h('h3', null, 'Effects'), h('div', { class: 'tabs' }, shakeBtn));
+  body.append(h('h3', null, 'Cloud backup'), cloudBox());
   body.append(h('h3', null, 'Help'), h('div', { class: 'tabs' }, h('button', { class: 'tab', onclick: () => glossarySheet() }, 'Keywords'), h('button', { class: 'tab', onclick: () => howToSheet() }, 'How to play')));
   if (G.run && !['death', 'victory'].includes(G.run.screen.type)) {
     body.append(h('h3', null, 'Run'), h('p', { class: 'dim' }, 'Your run is saved automatically after every action. You can close the app at any time.'),
@@ -191,6 +193,40 @@ export function settingsSheet() {
   body.append(h('p', { class: 'dim', style: { marginTop: '18px' } }, `Gloamreach · build ${window.__VERSION || 'dev'}`));
   sheet('Menu', body);
 }
+// ---------------- cloud backup ----------------
+function cloudBox() {
+  const box = h('div', { class: 'cloudbox' });
+  const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
+  const draw = () => {
+    box.innerHTML = '';
+    const u = Cloud.user();
+    if (!u) {
+      const email = h('input', { type: 'email', placeholder: 'Email', autocomplete: 'username', autocapitalize: 'off', class: 'field-in' });
+      const pass = h('input', { type: 'password', placeholder: 'Password', autocomplete: 'current-password', class: 'field-in' });
+      const msg = h('div', { class: 'dim small' }, 'Back up your unlocks, Bond, Vigils and compendium. Sign in with the same account you use for Tally and Pocket Meadow.');
+      const go = h('button', { class: 'btn gold' }, 'Sign in');
+      go.addEventListener('click', async () => {
+        if (!email.value || !pass.value) { msg.textContent = 'Enter your email and password.'; return; }
+        go.classList.add('off'); go.textContent = 'Signing in…';
+        try { await Cloud.signIn(email.value, pass.value); toast('Signed in. Progress backed up.'); draw(); }
+        catch (e) { msg.textContent = e.message; go.classList.remove('off'); go.textContent = 'Sign in'; }
+      });
+      box.append(msg, email, pass, go);
+      return;
+    }
+    const st = Cloud.status;
+    const line = st.state === 'syncing' ? 'Syncing…' : st.state === 'offline' ? 'Offline. Will sync when you’re back online.' : st.state === 'error' ? st.error : st.last ? `Backed up ${ago(st.last)}.` : 'Signed in.';
+    box.append(h('div', null, `Signed in as ${u.email}`), h('div', { class: 'dim small' + (st.state === 'error' ? ' err' : '') }, line),
+      h('div', { class: 'dim small' }, 'Runs in progress stay on this device.'),
+      h('div', { class: 'tabs' },
+        h('button', { class: 'tab', onclick: async () => { await Cloud.sync(); draw(); } }, 'Sync now'),
+        h('button', { class: 'tab', onclick: async () => { await Cloud.signOut(); toast('Signed out. Progress stays on this device.'); draw(); } }, 'Sign out')));
+  };
+  draw();
+  const off = Cloud.onStatus(() => { if (box.isConnected) draw(); else off(); });
+  return box;
+}
+
 function confirmAbandon() {
   sheet('Abandon run?', h('div', { class: 'info' }, h('p', null, 'This ends the run as a loss. You still earn Bond for floors cleared. This cannot be undone.')), {
     footer: [h('button', { class: 'btn ghost', onclick: () => closeModal() }, 'Keep playing'), h('button', { class: 'btn red', onclick: () => { closeModal(); Run.abandonRun(); rerender(); } }, 'Abandon')],

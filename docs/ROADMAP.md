@@ -29,6 +29,13 @@ Status legend: ✅ done & tested · 🟡 built, needs more testing/tuning · ⬜
 - 🟡 Card art and event art are motif-based (see ART.md); polish passes still to do
 - ⬜ Test on a real iPhone (install via Safari → Share → Add to Home Screen)
 
+## Cloud backup (v0.6.0)
+- ✅ Optional sign-in (same Supabase account as Tally / Pocket Meadow) backs up long-term progress only
+- ✅ Sync = pull → merge (flags OR, Vigils/Bond/stats max, discoveries and history joined) → upload; no conflicts possible
+- ✅ `tests/cloud.html`: 26 checks against a fake Supabase
+- ⬜ Needs the `gloam_progress` table: run `supabase/schema.sql` once in the Supabase SQL editor
+- Known: if two devices play offline at the same time, counters keep the higher value rather than the sum
+
 ## Stage 6 — Testing & balance
 - ✅ Headless sim: 15 god-mode runs (3 per character) reach victory with no errors
 - ✅ UI bot drove a full run through the real UI to the final boss; win and unlock flow verified

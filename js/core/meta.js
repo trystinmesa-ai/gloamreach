@@ -21,7 +21,37 @@ export function getMeta() {
   if (!meta) { meta = Object.assign(defaultMeta(), load(KEY) || {}); }
   return meta;
 }
-export function saveMeta() { store(KEY, getMeta()); }
+const changeSubs = new Set();
+export const onMetaChange = (fn) => { changeSubs.add(fn); return () => changeSubs.delete(fn); };
+export function saveMeta(opts = {}) { store(KEY, getMeta()); if (!opts.silent) for (const f of changeSubs) f(); }
+
+/**
+ * Merge another copy of progress (e.g. from the cloud) into this one. Progress only grows, so this is
+ * a union: flags and discoveries are OR-ed, Vigils/Bond/counters take the higher value, history is joined.
+ * Settings stay per-device.
+ */
+export function mergeMeta(o) {
+  if (!o || typeof o !== 'object') return getMeta();
+  const m = getMeta();
+  const max = (a, b) => Math.max(+a || 0, +b || 0);
+  const maxMap = (dst, src) => { for (const k in src || {}) dst[k] = max(dst[k], src[k]); };
+  for (const k in o.flags || {}) if (o.flags[k]) m.flags[k] = o.flags[k];
+  maxMap(m.vigil, o.vigil);
+  maxMap(m.bond, o.bond);
+  const os = o.stats || {};
+  m.stats.runs = max(m.stats.runs, os.runs);
+  m.stats.wins = max(m.stats.wins, os.wins);
+  for (const [c, pc] of Object.entries(os.perChar || {})) {
+    const mine = m.stats.perChar[c] || (m.stats.perChar[c] = { runs: 0, wins: 0, bestFloor: 0 });
+    for (const k of ['runs', 'wins', 'bestFloor']) mine[k] = max(mine[k], pc[k]);
+  }
+  for (const kind of ['cards', 'relics', 'foes']) Object.assign(m.seen[kind], (o.seen || {})[kind] || {});
+  const seenLog = new Set(m.log.map((e) => `${e.t}|${e.char}`));
+  for (const e of o.log || []) if (!seenLog.has(`${e.t}|${e.char}`)) m.log.push(e);
+  m.log.sort((a, b) => b.t - a.t);
+  m.log = m.log.slice(0, 30);
+  return m;
+}
 
 export function charUnlocked(id) { const f = CHAR_FLAG[id]; return !f || !!getMeta().flags[f]; }
 export function bondTier(id) { const xp = getMeta().bond[id] || 0; return BOND_XP.filter((t) => xp >= t).length - 1; }

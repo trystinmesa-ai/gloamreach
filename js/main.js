@@ -8,8 +8,9 @@ import { getMeta } from './core/meta.js';
 import { requestPersist } from './core/save.js';
 import { renderCombat } from './ui/combat.js';
 import * as S from './ui/screens.js';
+import * as Cloud from './core/cloud.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 window.__VERSION = VERSION;
 
 const app = document.getElementById('app');
@@ -57,6 +58,8 @@ function showError(e) {
 }
 
 window.addEventListener('gloam:render', render);
+// progress arrived from the cloud: refresh the title / character select (never interrupt a run)
+window.addEventListener('gloam:meta', () => { if (!G.run && !document.querySelector('#modal.open')) render(); });
 window.addEventListener('error', (e) => console.error('uncaught', e.error || e.message));
 // re-layout on rotation / resize (debounced; skipped mid-combat animation by the combat screen's own guards)
 let rz = null;
@@ -69,6 +72,7 @@ bg.start();
 document.fonts && document.fonts.ready.then(render);
 render();
 requestPersist();
+Cloud.start();
 
 if ('serviceWorker' in navigator && !location.search.includes('nosw')) {
   navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW failed', e));

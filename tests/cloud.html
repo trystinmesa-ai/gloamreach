@@ -1,0 +1,128 @@
+<!doctype html><meta charset="utf-8"><title>Gloamreach cloud tests</title>
+<body style="background:#111;color:#ddd;font:13px monospace"><pre id="o">running…</pre>
+<script type="module">
+// Cloud backup tests against an in-page fake Supabase. Never touches the real server or real saves.
+import { setNamespace } from '../js/core/save.js';
+setNamespace('cloudtest:');
+for (const k of Object.keys(localStorage)) if (k.startsWith('cloudtest:')) localStorage.removeItem(k);
+const realSession = localStorage.getItem('gloam.session');
+localStorage.removeItem('gloam.session');
+
+const meta = await import('../js/core/meta.js');
+const Cloud = await import('../js/core/cloud.js');
+const out = []; let fails = 0;
+const ok = (cond, name, extra = '') => { out.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  ' + extra}`); if (!cond) fails++; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- fake server ----------
+const srv = { rows: {}, mode: 'ok', calls: [], users: { 'me@test.dev': { pw: 'hunter22', id: 'u-1' } } };
+const reply = (status, body) => new Response(body === undefined ? '' : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+Cloud._setFetch(async (url, o) => {
+  const u = new URL(url);
+  srv.calls.push(`${o.method} ${u.pathname}${u.search}`);
+  if (srv.mode === 'offline') throw new TypeError('Failed to fetch');
+  if (u.pathname.endsWith('/auth/v1/token')) {
+    const b = JSON.parse(o.body); const acc = srv.users[b.email];
+    if (!acc || acc.pw !== b.password) return reply(400, { error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
+    return reply(200, { access_token: 'tok-' + acc.id, refresh_token: 'r', expires_in: 3600, user: { id: acc.id, email: b.email } });
+  }
+  if (u.pathname.endsWith('/auth/v1/logout')) return reply(204);
+  if (u.pathname.endsWith('/rest/v1/gloam_progress')) {
+    if (srv.mode === 'missing') return reply(404, { code: 'PGRST205', message: 'Could not find the table' });
+    const auth = o.headers.Authorization || '';
+    if (!auth.startsWith('Bearer tok-')) return reply(401, { message: 'no auth' });
+    const uid = auth.slice('Bearer tok-'.length);
+    if (o.method === 'GET') return reply(200, srv.rows[uid] ? [{ data: srv.rows[uid] }] : []);
+    if (o.method === 'POST') {
+      if (!/merge-duplicates/.test(o.headers.Prefer || '')) return reply(409, { code: '23505' });
+      const b = JSON.parse(o.body);
+      if (b.user_id !== uid) return reply(403, { message: 'rls' });
+      srv.rows[uid] = b.data; return reply(201);
+    }
+  }
+  return reply(500, { message: 'unexpected ' + url });
+});
+
+// ---------- merge rules ----------
+const m = meta.getMeta();
+m.flags.act1boss = 1; m.vigil.hexwife = 2; m.bond.hexwife = 300; m.bond.bellmonk = 40;
+m.stats.runs = 5; m.stats.wins = 1; m.stats.perChar.hexwife = { runs: 5, wins: 1, bestFloor: 30 };
+m.seen.cards.reap = 1; m.log = [{ char: 'hexwife', won: true, floor: 42, act: 4, vigil: 0, t: 1000 }];
+m.settings.speed = 0.3;
+meta.mergeMeta({
+  flags: { win: 1 }, vigil: { hexwife: 1, diviner: 3 }, bond: { hexwife: 100, diviner: 200 },
+  stats: { runs: 9, wins: 0, perChar: { hexwife: { runs: 2, wins: 0, bestFloor: 44 }, diviner: { runs: 7, wins: 0, bestFloor: 12 } } },
+  seen: { cards: { thornlash: 1 }, relics: { blood_vial: 1 }, foes: {} },
+  log: [{ char: 'hexwife', won: true, floor: 42, act: 4, vigil: 0, t: 1000 }, { char: 'diviner', won: false, floor: 12, act: 1, vigil: 0, t: 2000 }],
+  settings: { speed: 1 },
+});
+ok(m.flags.act1boss && m.flags.win, 'flags are OR-ed');
+ok(m.vigil.hexwife === 2 && m.vigil.diviner === 3, 'Vigils take the higher value');
+ok(m.bond.hexwife === 300 && m.bond.diviner === 200 && m.bond.bellmonk === 40, 'Bond takes the higher value per character');
+ok(m.stats.runs === 9 && m.stats.wins === 1 && m.stats.perChar.hexwife.bestFloor === 44 && m.stats.perChar.diviner.runs === 7, 'stats take the higher value');
+ok(m.seen.cards.reap && m.seen.cards.thornlash && m.seen.relics.blood_vial, 'discoveries are joined');
+ok(m.log.length === 2 && m.log[0].t === 2000, 'history is joined without duplicates, newest first');
+ok(m.settings.speed === 0.3, 'settings stay per-device');
+ok(meta.charUnlocked('diviner'), 'merged flags unlock characters');
+meta.saveMeta({ silent: true });
+
+// ---------- sign in ----------
+let err = null;
+try { await Cloud.signIn('me@test.dev', 'wrong'); } catch (e) { err = e; }
+ok(err && err.message === 'Wrong email or password.', 'wrong password gives a clear message', err && err.message);
+ok(!Cloud.user(), 'still signed out after a failed sign-in');
+
+await Cloud.signIn('me@test.dev', 'hunter22');
+ok(Cloud.user() && Cloud.user().email === 'me@test.dev', 'signed in');
+ok(srv.rows['u-1'] && srv.rows['u-1'].bond.hexwife === 300, 'first sign-in uploads this device’s progress');
+ok(srv.rows['u-1'] && !('settings' in srv.rows['u-1']), 'settings are not uploaded');
+ok(Cloud.status.state === 'ok', 'status ok after sync', Cloud.status.state);
+
+// ---------- another device made progress ----------
+srv.rows['u-1'] = { ...srv.rows['u-1'], flags: { ...srv.rows['u-1'].flags, act3: 1 }, bond: { ...srv.rows['u-1'].bond, twiceborn: 160 },
+  log: [{ char: 'twiceborn', won: false, floor: 20, act: 2, vigil: 0, t: 3000 }, ...srv.rows['u-1'].log] };
+meta.getMeta().bond.gravecaller = 75; // and this device too
+let metaEvents = 0; window.addEventListener('gloam:meta', () => metaEvents++);
+await Cloud.sync();
+ok(meta.getMeta().flags.act3 && meta.getMeta().bond.twiceborn === 160, 'sync pulls the other device’s progress');
+ok(srv.rows['u-1'].bond.gravecaller === 75 && srv.rows['u-1'].bond.twiceborn === 160, 'cloud ends up with both devices’ progress');
+ok(srv.rows['u-1'].log.length === 3, 'history from both devices is kept', srv.rows['u-1'].log.length);
+ok(metaEvents === 1, 'UI is told when new progress arrives', metaEvents);
+const slots = ['a', 'b'].map((x) => JSON.parse(localStorage.getItem('cloudtest:gloam.meta.' + x) || 'null')).filter(Boolean).sort((p, q) => q.seq - p.seq);
+const stored = JSON.parse(slots[0].data);
+ok(stored.bond.twiceborn === 160, 'merged progress is saved on the device');
+
+// ---------- order of requests: always pull before push ----------
+srv.calls = [];
+await Cloud.sync();
+ok(srv.calls[0].startsWith('GET') && srv.calls[1].startsWith('POST'), 'sync pulls before it uploads', srv.calls.join(' | '));
+
+// ---------- change → automatic sync ----------
+Cloud.start();
+srv.calls = [];
+meta.getMeta().bond.diviner = 999; meta.saveMeta();
+await sleep(4600);
+ok(srv.rows['u-1'].bond.diviner === 999, 'a progress change syncs automatically', JSON.stringify(srv.calls));
+
+// ---------- failures ----------
+srv.mode = 'missing';
+await Cloud.sync();
+ok(Cloud.status.state === 'error' && /gloam_progress/.test(Cloud.status.error), 'missing table shows a setup message', Cloud.status.error);
+srv.mode = 'offline';
+await Cloud.sync();
+ok(Cloud.status.state === 'offline', 'offline is reported as offline', Cloud.status.state);
+srv.mode = 'ok';
+ok(await Cloud.sync(), 'recovers when back online');
+
+// ---------- sign out ----------
+await Cloud.signOut();
+ok(!Cloud.user() && Cloud.status.state === 'off', 'sign out clears the session');
+ok(meta.getMeta().bond.diviner === 999, 'progress stays on the device after signing out');
+
+// cleanup
+for (const k of Object.keys(localStorage)) if (k.startsWith('cloudtest:')) localStorage.removeItem(k);
+if (realSession) localStorage.setItem('gloam.session', realSession); else localStorage.removeItem('gloam.session');
+out.unshift(`${fails ? fails + ' FAILED' : 'ALL PASSED'} (${out.length} checks)`);
+document.getElementById('o').textContent = out.join('\n');
+window.cloudResult = { fails, out };
+</script>

@@ -1,11 +1,11 @@
 // Cache-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'gloam-v0.5.0';
+const VERSION = 'gloam-v0.6.0';
 const FONT_CACHE = 'gloam-fonts';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'js/main.js',
-  'js/core/rng.js', 'js/core/save.js', 'js/core/meta.js',
+  'js/core/rng.js', 'js/core/save.js', 'js/core/meta.js', 'js/core/cloud.js',
   'js/engine/registry.js', 'js/engine/battle.js', 'js/engine/text.js',
   'js/content/index.js', 'js/content/statuses.js', 'js/content/cards/neutral.js',
   'js/content/heroes/hexwife.js', 'js/content/heroes/bellmonk.js', 'js/content/heroes/gravecaller.js', 'js/content/heroes/twiceborn.js', 'js/content/heroes/diviner.js',

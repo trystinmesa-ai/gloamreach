@@ -333,3 +333,8 @@ h1, h2, h3 { margin: 0; font-weight: 700; }
 .thrall .ta { display: flex; gap: 4px; }
 .thrall .ta span { display: inline-flex; align-items: center; gap: 1px; font-size: 12px; font-weight: 700; }
 .thrall .ta canvas { width: 10px; height: 10px; }
+.cloudbox { display: flex; flex-direction: column; gap: 8px; }
+.field-in { font: inherit; font-size: 16px; color: var(--text); background: rgba(0,0,0,.5); border: 2px solid var(--line2); padding: 10px 12px; min-height: 46px; -webkit-user-select: text; user-select: text; }
+.field-in:focus { outline: none; border-color: var(--gold); }
+.err { color: #ff9a8a; }
+.sheet { background: rgba(4,2,8,0.94); }
