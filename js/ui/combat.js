@@ -1,0 +1,534 @@
+// Combat screen: field, hand, targeting, drag-to-play, and fx playback.
+import { h, sleep, pix, toast, sheet, closeModal, openModal } from './dom.js';
+import { animSprite } from './anim.js';
+import { cardEl, keywordBoxes } from './cardview.js';
+import { G } from '../run/run.js';
+import * as Run from '../run/run.js';
+import { R, cardDef } from '../engine/registry.js';
+import { heroFrames, foeFrames, thrallFrames, sizeOf } from '../art/sprites.js';
+import { statusIcon, itemIcon, uiIcon } from '../art/icons.js';
+import { topbar, relicbar, showDeck, showPile, showStatusInfo, flashRelic } from './overlays.js';
+import { cardText } from '../engine/text.js';
+import { THRALLS } from '../content/heroes/gravecaller.js';
+
+let ui = null;
+
+export function renderCombat(root, go) {
+  const b = G.battle;
+  ui = { root, go, b, sel: null, armed: null, busy: false, els: {}, foeEls: new Map(), cardEls: new Map(), go };
+  const field = h('div', { class: 'field' });
+  const foes = h('div', { class: 'foes' });
+  const hero = h('div', { class: 'hero' });
+  const thralls = h('div', { class: 'thralls' });
+  const mech = h('div', { class: 'mech' });
+  const equips = h('div', { class: 'equips' });
+  field.append(foes, hero, thralls, mech, equips);
+  field.addEventListener('click', (e) => { if (e.target === field || e.target === foes) deselect(); });
+  const hand = h('div', { class: 'hand' });
+  const energy = h('div', { class: 'energy' });
+  const endBtn = h('button', { class: 'btn gold endturn', onclick: () => endTurn() }, 'End Turn');
+  const piles = h('div', { class: 'piles' },
+    h('button', { class: 'pile', onclick: () => showPile('draw') }, pix(uiIcon('book', 'glowB', 16), 1), h('span', { 'data-p': 'draw' })),
+    h('button', { class: 'pile', onclick: () => showPile('disc') }, pix(uiIcon('spiral', 'glowY', 16), 1), h('span', { 'data-p': 'disc' })),
+    h('button', { class: 'pile', onclick: () => showPile('exh') }, pix(uiIcon('flame', 'glowR', 16), 1), h('span', { 'data-p': 'exh' })));
+  const handzone = h('div', { class: 'handzone' }, energy, piles, endBtn, hand);
+  const preview = h('div', { class: 'preview' });
+  const screen = h('div', { class: 'screen combat' }, topbar(), relicbar(), field, handzone, preview);
+  root.append(screen);
+  Object.assign(ui.els, { screen, field, foes, hero, thralls, mech, equips, hand, energy, endBtn, piles, preview });
+  buildHero();
+  update();
+  // first-turn intro
+  if (b.s.turn === 1 && !b.s.flags.introShown) { b.s.flags.introShown = true; banner(G.run.screen.kind === 'boss' ? R.foe(b.s.foes.find((f) => R.foe(f.id).tier === 'boss')?.id || b.s.foes[0].id).name : G.run.screen.kind === 'elite' ? 'Elite' : 'Battle'); }
+  const fx = b.takeFx(); // discard setup fx
+  void fx;
+  if (b.pend) showPick();
+}
+
+// ---------------- building blocks ----------------
+function fieldSize() { const r = ui.els.field.getBoundingClientRect(); return { w: r.width || 380, h: r.height || 420 }; }
+
+function buildHero() {
+  const { h: fh } = fieldSize();
+  const scale = fh > 430 ? 3 : 2;
+  const el = ui.els.hero;
+  el.innerHTML = '';
+  const spr = animSprite(heroFrames(G.run.char), scale);
+  spr.addEventListener('click', () => showStatusInfo(ui.b.p, true));
+  const bars = h('div', { class: 'bars' }, h('div', { class: 'hpbar' }, h('div', { class: 'ghost' }), h('div', { class: 'fill' }), h('div', { class: 'lbl' })));
+  el.append(spr, bars, h('div', { class: 'statuses' }));
+  ui.heroEl = el;
+}
+
+function foeScale(f, count) {
+  const { w, h: fh } = fieldSize();
+  const [sw, sh] = sizeOf(R.foe(f.id).size);
+  const avail = (w - 16) / Math.max(1, count) - 6;
+  let s = Math.floor(avail / sw);
+  const maxH = fh * 0.58 - 70;
+  s = Math.min(s, Math.floor(maxH / sh));
+  return Math.max(1, Math.min(3, s));
+}
+
+function makeFoeEl(f, count) {
+  const def = R.foe(f.id);
+  const scale = foeScale(f, count);
+  const spr = animSprite(foeFrames(f.id, def.size), scale);
+  const el = h('div', { class: 'foe', 'data-uid': f.uid },
+    h('div', { class: 'intent' }), spr,
+    h('div', { class: 'bars' }, h('div', { class: 'hpbar' }, h('div', { class: 'ghost' }), h('div', { class: 'fill' }), h('div', { class: 'lbl' }))),
+    h('div', { class: 'statuses' }));
+  el.addEventListener('click', (e) => { e.stopPropagation(); onFoeTap(f.uid); });
+  el.style.order = ui.b.s.foes.indexOf(f);
+  return el;
+}
+
+function setHp(el, hp, max, block) {
+  const bar = el.querySelector('.hpbar');
+  if (!bar) return;
+  const r = Math.max(0, hp) / max;
+  bar.querySelector('.fill').style.transform = `scaleX(${r})`;
+  bar.querySelector('.ghost').style.transform = `scaleX(${r})`;
+  bar.querySelector('.lbl').textContent = `${Math.max(0, hp)}/${max}`;
+  let bk = bar.querySelector('.blk');
+  if (block > 0) { if (!bk) { bk = h('div', { class: 'blk' }); bar.append(bk); } bk.textContent = block; bar.classList.add('blocked'); }
+  else { if (bk) bk.remove(); bar.classList.remove('blocked'); }
+}
+
+function renderStatuses(el, ent) {
+  const box = el.querySelector('.statuses');
+  if (!box) return;
+  const prev = box.dataset.sig || '';
+  const ids = Object.keys(ent.st).filter((id) => R.has('status', id));
+  const sig = ids.map((id) => id + ent.st[id]).join(',');
+  if (sig === prev) return;
+  box.dataset.sig = sig;
+  const old = Object.fromEntries((prev ? prev.split(',') : []).map((s) => [s.replace(/-?\d+$/, ''), s]));
+  box.innerHTML = '';
+  for (const id of ids) {
+    const def = R.status(id);
+    const n = ent.st[id];
+    const st = h('div', { class: 'st' + (old[id] !== id + n ? ' pop' : '') }, pix(statusIcon(def.icon), 1), (def.power && n === 1) || id === 'bulwark' || id === 'stoneskin' ? null : h('b', null, n));
+    box.append(st);
+  }
+}
+
+function intentEl(f) {
+  const box = h('div', { class: 'intent' });
+  if (G.run.relics.some((r) => R.relic(r.id).hidesIntent)) { box.append(pix(statusIcon('unknown'), 2)); return box; }
+  for (const it of ui.b.intent(f)) {
+    box.append(pix(statusIcon(it.t), 2));
+    if (it.t === 'atk') box.append(h('span', { class: 'atk' }, it.hits > 1 ? `${it.v}x${it.hits}` : it.v));
+  }
+  return box;
+}
+
+// ---------------- full sync from state ----------------
+function update() {
+  const b = ui.b, s = b.s;
+  // foes
+  const alive = s.foes.filter((f) => !f.dead || ui.foeEls.has(f.uid));
+  const count = s.foes.filter((f) => !f.dead).length;
+  for (const f of s.foes) {
+    let el = ui.foeEls.get(f.uid);
+    if (!el && f.dead) continue;
+    if (!el) { el = makeFoeEl(f, Math.max(count, 1)); ui.foeEls.set(f.uid, el); ui.els.foes.append(el); }
+    el.style.order = s.foes.indexOf(f);
+    if (f.dead) { el.classList.add('dead'); setTimeout(() => { el.classList.add('hidden'); }, 450); continue; }
+    el.querySelector('.intent').replaceWith(intentEl(f));
+    setHp(el, f.hp, f.maxHp, f.block);
+    renderStatuses(el, f);
+    el.classList.toggle('targetable', !!needsTarget());
+    el.classList.toggle('target', s.focus === f.uid && G.run.char === 'gravecaller');
+  }
+  void alive;
+  // hero
+  setHp(ui.heroEl, s.p.hp, s.p.maxHp, s.p.block);
+  renderStatuses(ui.heroEl, s.p);
+  // energy & piles
+  ui.els.energy.textContent = `${s.energy}/${s.baseEnergy}`;
+  ui.els.energy.classList.toggle('empty', s.energy === 0);
+  for (const sp of ui.els.piles.querySelectorAll('[data-p]')) sp.textContent = s[sp.dataset.p].length;
+  const anyPlayable = s.hand.some((c) => b.canPlay(c));
+  ui.els.endBtn.classList.toggle('urgent', !anyPlayable && s.phase === 'player');
+  ui.els.endBtn.classList.toggle('off', s.phase !== 'player');
+  renderMech();
+  renderEquips();
+  layoutHand();
+  renderPreview();
+  updateTopbar();
+}
+
+function updateTopbar() {
+  const tb = ui.els.screen.querySelector('.topbar');
+  if (tb) tb.replaceWith(topbar());
+}
+
+// ---------------- character mechanics ----------------
+function renderMech() {
+  const b = ui.b, m = b.p.mech, ch = G.run.char;
+  const box = ui.els.mech;
+  box.innerHTML = '';
+  ui.els.thralls.innerHTML = '';
+  if (ch === 'gravecaller') {
+    for (const t of m.thralls || []) {
+      const el = h('div', { class: 'thrall', 'data-id': t.id }, h('div', { class: 'ta' }, h('span', { class: 'a' }, pix(statusIcon('atk'), 1), t.atk), h('span', { class: 'h' }, pix(statusIcon('heart'), 1), t.hp)), animSprite(thrallFrames(t.k), 2));
+      el.addEventListener('click', () => toast(`${Run_THRALL(t.k)}: ${t.atk} attack, ${t.hp}/${t.max} HP`));
+      ui.els.thralls.append(el);
+    }
+  } else if (ch === 'diviner') {
+    const tray = h('div', { class: 'dice' });
+    for (const d of m.dice || []) {
+      const el = h('button', { class: 'die' + (d.v > 6 ? ' big' : ''), 'data-id': d.id }, d.v);
+      el.addEventListener('click', () => {
+        if (m.omens < 1) { toast('No Omens left to reroll. You gain 1 each turn.'); return; }
+        act(() => b.charAction('reroll', d.id));
+      });
+      tray.append(el);
+    }
+    box.append(tray, h('div', { class: 'omens' }, h('div', { class: 'pips' }, [0, 1, 2, 3].slice(0, Math.max(3, m.omens)).map((i) => h('div', { class: 'pip omen' + (i < m.omens ? ' on' : '') }))), 'Omens'));
+  } else if (ch === 'twiceborn') {
+    box.append(h('div', { class: 'refl' }, h('div', { class: 'pips' }, Array.from({ length: Math.max(4, m.refl) }, (_, i) => h('div', { class: 'pip' + (i < m.refl ? ' on' : '') }))), 'Reflections'));
+  } else if (ch === 'bellmonk') {
+    const seq = m.seq || [];
+    const gl = h('div', { class: 'glyphs' }, [0, 1, 2].map((i) => h('div', { class: 'g ' + (seq[i] ? 'glyph ' + seq[i] : 'empty') })));
+    box.append(h('div', { class: 'omens' }, gl, 'Triad'));
+  }
+}
+const Run_THRALL = (k) => (THRALLS[k] ? THRALLS[k].name : k);
+
+function renderEquips() {
+  const box = ui.els.equips;
+  box.innerHTML = '';
+  for (const slot of ['weapon', 'armor', 'charm']) {
+    const it = G.run.equip[slot];
+    if (!it) continue;
+    const def = R.equip(it.id);
+    const cur = ui.b.s.eq[slot] || 0, max = def.charge.max;
+    const ready = cur >= max;
+    const el = h('button', { class: 'eq' + (ready ? ' ready' : '') + (ui.armed && ui.armed.slot === slot ? ' armed' : '') },
+      pix(itemIcon('equip', def.id, def.art), 1), h('div', { class: 'charge', style: { width: `${Math.min(100, (cur / max) * 100)}%` } }));
+    el.addEventListener('click', () => onEquip(slot));
+    box.append(el);
+  }
+}
+
+function onEquip(slot) {
+  const b = ui.b;
+  const def = R.equip(G.run.equip[slot].id);
+  if (!b.canUseEquip(slot)) {
+    sheet(def.name, h('div', { class: 'info' }, h('p', null, def.text), h('p', null, h('span', { class: 'kw' }, 'Active: '), h('span', { html: def.activeText })), h('p', { class: 'dim' }, `Charge: ${b.s.eq[slot] || 0}/${def.charge.max}`)));
+    return;
+  }
+  if (def.activeTarget === 'enemy' && b.foes.length > 1) { deselect(); ui.armed = { slot }; toast('Choose a target'); update(); return; }
+  act(() => b.useEquip(slot, b.foes[0] && b.foes[0].uid));
+}
+
+// ---------------- hand layout ----------------
+function layoutHand() {
+  const b = ui.b, s = b.s;
+  const hand = ui.els.hand;
+  const W = hand.getBoundingClientRect().width || 380;
+  const n = s.hand.length;
+  const cw = 104;
+  const seen = new Set();
+  const spread = Math.min(cw * 0.86, (W - cw - 28) / Math.max(1, n - 1));
+  s.hand.forEach((c, i) => {
+    seen.add(c.u);
+    let el = ui.cardEls.get(c.u);
+    const key = `${c.id}|${c.up}|${c.f || 0}|${b.cost(c)}|${b.canPlay(c)}|${(c.tmp && c.tmp.bonus) || 0}|${cardTextSig(c)}`;
+    if (!el || el.dataset.key !== key) {
+      const ne = cardEl(c, { g: b, cls: (b.canPlay(c) ? 'playable' : 'unplayable') });
+      ne.dataset.key = key;
+      attachCardInput(ne, c.u);
+      if (el) { ne.style.transform = el.style.transform; el.replaceWith(ne); }
+      else { ne.style.transform = `translate(${-W / 2 - 60}px, 40px) scale(.6)`; ne.style.opacity = '0'; hand.append(ne); requestAnimationFrame(() => { ne.style.opacity = '1'; }); }
+      el = ne; ui.cardEls.set(c.u, el);
+    }
+    const off = (i - (n - 1) / 2);
+    const x = off * spread - cw / 2;
+    const rot = off * Math.min(2.5, 14 / Math.max(n, 1));
+    const y = Math.abs(off) * Math.abs(off) * 1.6 + (ui.sel === c.u ? -26 : 0);
+    el.style.zIndex = 10 + i;
+    el.classList.toggle('sel', ui.sel === c.u);
+    if (!el.classList.contains('dragging')) requestAnimationFrame(() => { el.style.transform = `translate(${x}px, ${y}px) rotate(${ui.sel === c.u ? 0 : rot}deg)`; });
+  });
+  for (const [u, el] of ui.cardEls) if (!seen.has(u)) { el.remove(); ui.cardEls.delete(u); }
+}
+function cardTextSig(c) { try { return cardText(c, ui.b).length; } catch { return 0; } }
+
+function needsTarget() {
+  if (ui.armed) return true;
+  if (!ui.sel) return false;
+  const c = ui.b.s.hand.find((x) => x.u === ui.sel);
+  return c && ui.b.needsTarget(c) && ui.b.canPlay(c);
+}
+
+// ---------------- selection & preview ----------------
+function select(u) {
+  if (ui.busy) return;
+  ui.armed = null;
+  ui.sel = ui.sel === u ? null : u;
+  update();
+}
+function deselect() { if (ui.sel || ui.armed) { ui.sel = null; ui.armed = null; update(); } }
+
+function renderPreview() {
+  const box = ui.els.preview;
+  box.innerHTML = '';
+  if (!ui.sel) return;
+  const b = ui.b;
+  const c = b.s.hand.find((x) => x.u === ui.sel);
+  if (!c) { ui.sel = null; return; }
+  const d = cardDef(c);
+  const tgt = b.foes.length === 1 ? b.foes[0] : null;
+  const big = cardEl(c, { g: b, tgt, big: true });
+  big.addEventListener('click', () => tryPlay(c.u));
+  const can = b.canPlay(c);
+  let hint = '';
+  if (!can) hint = d.unplayable ? 'This card cannot be played.' : (b.cost(c) !== 'X' && b.cost(c) > b.s.energy) ? 'Not enough energy.' : 'Cannot be played right now.';
+  else if (b.needsTarget(c) && b.foes.length > 1) hint = 'Tap an enemy to play';
+  const acts = h('div', { class: 'acts' });
+  if (R.card(c.id).faces && G.run.char === 'twiceborn') {
+    const m = b.p.mech, free = (b.s.flags.freeFlips || 0) > 0;
+    acts.append(h('button', { class: 'btn small' + (m.refl < 1 && !free ? ' off' : ''), onclick: (e) => { e.stopPropagation(); act(() => b.charAction('flip', c.u)); } }, free ? 'Flip (free)' : 'Flip ◈1'));
+  }
+  if (can && !(b.needsTarget(c) && b.foes.length > 1)) acts.append(h('button', { class: 'btn gold small', onclick: (e) => { e.stopPropagation(); tryPlay(c.u); } }, 'Play'));
+  acts.append(h('button', { class: 'btn ghost small', onclick: (e) => { e.stopPropagation(); deselect(); } }, 'Cancel'));
+  const targeting = can && b.needsTarget(c) && b.foes.length > 1;
+  if (!targeting) box.append(big);
+  if (hint) box.append(h('div', { class: 'hint' }, hint));
+  box.append(acts);
+  const kws = keywordBoxes(c);
+  if (kws.length && !targeting) box.append(h('div', { class: 'kws' }, kws.slice(0, 3)));
+  box.classList.toggle('targeting', targeting);
+}
+
+function tryPlay(u, targetUid) {
+  const b = ui.b;
+  const c = b.s.hand.find((x) => x.u === u);
+  if (!c) return;
+  if (!b.canPlay(c)) { toast(cardDef(c).unplayable ? 'Unplayable' : 'Not enough energy'); return; }
+  if (b.needsTarget(c) && !targetUid) { if (b.foes.length === 1) targetUid = b.foes[0].uid; else { ui.sel = u; update(); return; } }
+  ui.sel = null;
+  act(() => b.play(u, targetUid), { playedU: u });
+}
+
+function onFoeTap(uid) {
+  const b = ui.b;
+  if (ui.busy) return;
+  if (ui.armed) {
+    const a = ui.armed; ui.armed = null;
+    if (a.slot) act(() => b.useEquip(a.slot, uid));
+    else if (a.draught !== undefined) act(() => b.useDraught(a.draught, uid));
+    return;
+  }
+  if (ui.sel) {
+    const c = b.s.hand.find((x) => x.u === ui.sel);
+    if (c && b.needsTarget(c)) { tryPlay(c.u, uid); return; }
+  }
+  const f = b.ent(uid);
+  if (f) showStatusInfo(f, false);
+}
+
+// ---------------- drag to play ----------------
+function attachCardInput(el, u) {
+  let sx = 0, sy = 0, dragging = false, down = false, pid = null, base = '';
+  el.addEventListener('pointerdown', (e) => {
+    if (ui.busy) return;
+    down = true; dragging = false; sx = e.clientX; sy = e.clientY; pid = e.pointerId; base = el.style.transform;
+    try { el.setPointerCapture(pid); } catch {}
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!down || e.pointerId !== pid) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!dragging && (dy < -18 || Math.abs(dx) > 24 && dy < -8)) {
+      dragging = true; el.classList.add('dragging');
+      ui.sel = u; ui.armed = null;
+      ui.els.preview.innerHTML = '';
+      for (const fe of ui.foeEls.values()) fe.classList.toggle('targetable', ui.b.needsTarget(ui.b.s.hand.find((x) => x.u === u) || {}));
+    }
+    if (dragging) {
+      el.style.transform = `${base} translate(${dx}px, ${dy}px) scale(1.08)`;
+      const over = foeUnder(e.clientX, e.clientY);
+      for (const [uid, fe] of ui.foeEls) fe.classList.toggle('target', uid === over);
+    }
+  });
+  const end = (e) => {
+    if (!down) return;
+    down = false;
+    if (!dragging) { select(u); return; }
+    el.classList.remove('dragging');
+    dragging = false;
+    const b = ui.b;
+    const c = b.s.hand.find((x) => x.u === u);
+    for (const fe of ui.foeEls.values()) fe.classList.remove('target');
+    const handTop = ui.els.hand.getBoundingClientRect().top;
+    const over = foeUnder(e.clientX, e.clientY);
+    if (c && b.canPlay(c)) {
+      if (b.needsTarget(c)) { if (over) { tryPlay(u, over); return; } if (b.foes.length === 1 && e.clientY < handTop - 30) { tryPlay(u, b.foes[0].uid); return; } }
+      else if (e.clientY < handTop - 30) { tryPlay(u); return; }
+    } else if (c && e.clientY < handTop - 30) toast(cardDef(c).unplayable ? 'Unplayable' : 'Not enough energy');
+    ui.sel = null;
+    update();
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', (e) => { down = false; if (dragging) { dragging = false; el.classList.remove('dragging'); ui.sel = null; update(); } });
+}
+function foeUnder(x, y) {
+  for (const [uid, fe] of ui.foeEls) {
+    if (fe.classList.contains('dead')) continue;
+    const r = fe.getBoundingClientRect();
+    if (x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 10 && y <= r.bottom + 10) return uid;
+  }
+  return null;
+}
+
+// ---------------- actions & fx ----------------
+export async function act(fn, opt = {}) {
+  if (ui.busy) return;
+  const b = ui.b;
+  const fromRect = opt.playedU && ui.cardEls.get(opt.playedU) ? ui.cardEls.get(opt.playedU).getBoundingClientRect() : null;
+  const ok = fn();
+  if (ok === false) { update(); return; }
+  ui.busy = true;
+  try {
+    if (fromRect && opt.playedU) flyCard(opt.playedU, fromRect);
+    await playFx(b.takeFx());
+  } finally { ui.busy = false; }
+  if (b.pend) { update(); showPick(); return; }
+  const res = Run.afterAction();
+  if (res === 'won') { update(); banner('Victory'); await sleep(900); ui.go(); return; }
+  if (res === 'lost') { update(); banner('Defeated'); await sleep(1300); ui.go(); return; }
+  update();
+}
+
+async function endTurn() {
+  const b = ui.b;
+  if (ui.busy || b.s.phase !== 'player' || b.pend) return;
+  ui.sel = null; ui.armed = null;
+  ui.busy = true;
+  try {
+    b.endTurn();
+    const fx = b.takeFx();
+    const split = fx.findIndex((x) => x.type === 'foeAct');
+    await playFx(split >= 0 ? fx.slice(0, split) : fx);
+    if (split >= 0) { banner('Enemy Turn', 700); await sleep(500); await playFx(fx.slice(split)); }
+    if (!b.isOver()) { update(); banner('Your Turn', 700); }
+  } finally { ui.busy = false; }
+  const res = Run.afterAction();
+  if (res === 'won') { banner('Victory'); await sleep(900); ui.go(); return; }
+  if (res === 'lost') { banner('Defeated'); await sleep(1300); ui.go(); return; }
+  update();
+}
+
+function flyCard(u, rect) {
+  const c = ui.b.findCard(u) || { id: 'wound', u };
+  const el = cardEl(c, { g: ui.b });
+  el.classList.add('flycard');
+  el.style.left = rect.left + 'px'; el.style.top = rect.top + 'px';
+  document.body.append(el);
+  const tx = window.innerWidth / 2 - rect.left - 52, ty = window.innerHeight * 0.38 - rect.top;
+  requestAnimationFrame(() => { el.style.transform = `translate(${tx}px, ${ty}px) scale(1.15)`; });
+  setTimeout(() => { el.style.opacity = '0'; el.style.transform += ' scale(.6)'; }, 260);
+  setTimeout(() => el.remove(), 650);
+}
+
+function entEl(uid) { return uid === 'p' ? ui.heroEl : ui.foeEls.get(uid); }
+function floatAt(uid, text, cls) {
+  const el = entEl(uid);
+  if (!el) return;
+  const r = el.getBoundingClientRect(), fr = ui.els.screen.getBoundingClientRect();
+  const f = h('div', { class: 'float ' + cls, style: { left: (r.left - fr.left + r.width / 2 + (Math.random() * 20 - 10)) + 'px', top: (r.top - fr.top + r.height * 0.35) + 'px' } }, text);
+  ui.els.screen.append(f);
+  setTimeout(() => f.remove(), 1000);
+}
+function pulse(el, cls, ms = 300) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
+
+export function banner(text, ms = 1100) {
+  const el = h('div', { class: 'banner' }, text);
+  (ui ? ui.els.screen : document.body).append(el);
+  setTimeout(() => el.remove(), ms);
+}
+
+async function playFx(list) {
+  const b = ui.b;
+  let hpChanged = false;
+  for (const fx of list) {
+    switch (fx.type) {
+      case 'dmg': {
+        const el = entEl(fx.uid);
+        if (el) {
+          const ent = b.ent(fx.uid);
+          if (fx.n > 0) { floatAt(fx.uid, fx.n, fx.n >= 20 ? 'big' : 'dmg'); pulse(el, 'hitflash', 220); if (window.__shake !== false) pulse(el, 'shake', 280); }
+          else floatAt(fx.uid, 'Blocked', 'blk');
+          if (ent) setHp(el, fx.hp, ent.maxHp, fx.block);
+          hpChanged = true;
+        }
+        await sleep(fx.n > 0 ? 120 : 60);
+        break;
+      }
+      case 'blocked': break;
+      case 'block': { const el = entEl(fx.uid); const ent = b.ent(fx.uid); if (el && ent) { floatAt(fx.uid, '+' + fx.n, 'blk'); setHp(el, ent.hp, ent.maxHp, fx.block); } await sleep(70); break; }
+      case 'heal': { const el = entEl(fx.uid); const ent = b.ent(fx.uid); if (el && ent) { floatAt(fx.uid, '+' + fx.n, 'heal'); setHp(el, fx.hp, ent.maxHp, ent.block); } await sleep(80); break; }
+      case 'status': { const el = entEl(fx.uid); const ent = b.ent(fx.uid); if (el && ent) renderStatuses(el, ent); await sleep(40); break; }
+      case 'die': { if (!fx.uid) { renderMech(); await sleep(60); break; } const el = entEl(fx.uid); if (el && fx.uid !== 'p') { el.classList.add('dead'); } await sleep(200); break; }
+      case 'lunge': { const el = entEl(fx.uid); pulse(el, 'lunge-l', 300); await sleep(170); break; }
+      case 'foeAct': {
+        const el = entEl(fx.uid);
+        if (el) { const lab = h('div', { class: 'foeact' }, fx.move); el.append(lab); setTimeout(() => lab.remove(), 900); }
+        await sleep(380);
+        break;
+      }
+      case 'spawn': update(); await sleep(200); break;
+      case 'energy': pulse(ui.els.energy, 'pulse'); ui.els.energy.textContent = `${fx.energy}/${b.s.baseEnergy}`; break;
+      case 'bell': { const r = h('div', { class: 'ring' }); ui.els.field.append(r); setTimeout(() => r.remove(), 650); floatAt('p', 'BONG', 'txt'); await sleep(260); break; }
+      case 'text': floatAt(fx.uid, fx.msg, 'txt'); await sleep(200); break;
+      case 'phase': banner(fx.msg, 1600); await sleep(1200); break;
+      case 'relic': flashRelic(fx.id); break;
+      case 'summon': case 'thrallDie': case 'thrallHit': renderMech(); await sleep(fx.type === 'thrallHit' ? 120 : 90); break;
+      case 'thrallAtk': { const el = ui.els.thralls.querySelector(`[data-id="${fx.id}"]`); pulse(el, 'lunge-r', 300); await sleep(140); break; }
+      case 'spendDie': case 'reroll': renderMech(); await sleep(60); break;
+      case 'flip': layoutHand(); await sleep(120); break;
+      case 'shuffle': floatAt('p', 'Shuffle', 'txt'); break;
+      case 'play': await sleep(110); break;
+      default: break;
+    }
+  }
+  void hpChanged;
+}
+
+// ---------------- mid-card picks ----------------
+function showPick() {
+  const b = ui.b;
+  const req = b.pend.req;
+  const n = req.n || 1;
+  const chosen = new Set();
+  const grid = h('div', { class: 'grid' });
+  const confirm = h('button', { class: 'btn gold off' }, 'Confirm');
+  for (const c of req.options) {
+    const el = cardEl(c, { g: b });
+    el.addEventListener('click', () => {
+      if (chosen.has(c.u)) chosen.delete(c.u); else { if (chosen.size >= n) chosen.clear(); chosen.add(c.u); }
+      for (const x of grid.children) x.classList.toggle('chosen', chosen.has(x.dataset.u));
+      confirm.classList.toggle('off', chosen.size === 0);
+    });
+    grid.append(el);
+  }
+  confirm.addEventListener('click', () => { closeModal(); act(() => { b.answer([...chosen]); return true; }); });
+  const skip = req.optional ? h('button', { class: 'btn ghost', onclick: () => { closeModal(); act(() => { b.answer([]); return true; }); } }, 'Skip') : null;
+  sheet(req.prompt || 'Choose a card', grid, { noClose: true, footer: [skip, confirm] });
+}
+
+// draught use from topbar (called by overlays)
+export function useDraughtInCombat(i) {
+  const b = G.battle;
+  if (!b || !ui || ui.busy) return;
+  const def = R.draught(G.run.draughts[i]);
+  if (def.target === 'enemy' && b.foes.length > 1) { closeModal(); ui.sel = null; ui.armed = { draught: i }; toast('Choose a target'); update(); return; }
+  closeModal();
+  act(() => b.useDraught(i, b.foes[0] && b.foes[0].uid));
+}
+export function combatActive() { return !!(ui && G.battle && ui.root.isConnected); }
+export function refreshCombat() { if (combatActive()) update(); }
+export { showDeck };

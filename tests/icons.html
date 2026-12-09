@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8"><title>Gloamreach icon generator</title>
+<body style="background:#222;color:#ccc;font-family:sans-serif">
+<p>Renders the PWA icons from the game's own sprite code. <code>window.icons</code> holds PNG data URLs.</p>
+<div id="out"></div>
+<script type="module">
+import '../js/content/index.js';
+import { heroFrames } from '../js/art/sprites.js';
+
+// 64x64 logical icon: dark sky, pale dead sun with halo, the Hexwife in front.
+function base() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const x = c.getContext('2d');
+  const sky = ['#0b0812', '#120c1e', '#1a1128', '#22163a'];
+  for (let y = 0; y < 64; y++) { x.fillStyle = sky[Math.min(3, Math.floor((64 - y) / 16))]; x.fillRect(0, y, 64, 1); }
+  // halo (dithered rings)
+  for (let y = 0; y < 64; y++) for (let xx = 0; xx < 64; xx++) {
+    const d = Math.hypot(xx - 40, y - 18);
+    if (d < 9) x.fillStyle = d < 7 ? '#e8e2c4' : '#c9c2a2';
+    else if (d < 15 && (xx + y) % 2 === 0) x.fillStyle = '#3a3048';
+    else if (d < 21 && (xx + y) % 4 === 0) x.fillStyle = '#2c2238';
+    else continue;
+    x.fillRect(xx, y, 1, 1);
+  }
+  // hills
+  x.fillStyle = '#0e0a16';
+  for (let xx = 0; xx < 64; xx++) { const hgt = 50 + Math.round(Math.sin(xx * 0.18) * 3 + Math.sin(xx * 0.07 + 1) * 2); x.fillRect(xx, hgt, 1, 64 - hgt); }
+  const hero = heroFrames('hexwife')[0];
+  x.drawImage(hero, 4, 64 - hero.height + 2);
+  return c;
+}
+function scaled(src, size, inner = size, crop = 0) {
+  const c = document.createElement('canvas'); c.width = size; c.height = size;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  x.fillStyle = '#0b0812'; x.fillRect(0, 0, size, size);
+  const off = (size - inner) / 2;
+  x.drawImage(src, crop, crop, src.width - crop * 2, src.height - crop * 2, off, off, inner, inner);
+  return c;
+}
+const b = base();
+const set = {
+  'icon-192.png': scaled(b, 192),
+  'icon-512.png': scaled(b, 512),
+  'apple-touch-icon.png': scaled(b, 180, 180, 2),
+  'icon-maskable-512.png': scaled(b, 512, 384),
+};
+window.icons = {};
+for (const [n, c] of Object.entries(set)) {
+  window.icons[n] = c.toDataURL('image/png');
+  const img = new Image(); img.src = window.icons[n]; img.style.cssText = 'width:128px;height:128px;margin:6px;image-rendering:pixelated';
+  img.title = n; document.getElementById('out').append(img);
+}
+</script>

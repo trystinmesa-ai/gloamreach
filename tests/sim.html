@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Gloamreach sim</title>
+<body style="background:#111;color:#ddd;font:13px monospace"><pre id="o">loading…</pre>
+<script type="module">
+import './sim.js';
+const n = +(new URLSearchParams(location.search).get('n') || 5);
+const r = window.sim.batch(n, !!new URLSearchParams(location.search).get('god'));
+document.getElementById('o').textContent = JSON.stringify(r, null, 1);
+window.simResult = r;
+</script>
