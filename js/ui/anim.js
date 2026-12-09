@@ -7,7 +7,7 @@ setInterval(() => {
     if (!a.el.isConnected) { live.delete(a); continue; }
     draw(a);
   }
-}, 260);
+}, 140);
 function draw(a) {
   const src = a.frames[(frame + a.off) % a.frames.length];
   const c = a.el.getContext('2d');
@@ -22,7 +22,7 @@ export function animSprite(frames, scale, cls = 'spr', opts = {}) {
   const el = document.createElement('canvas');
   el.width = frames[0].width * scale; el.height = frames[0].height * scale;
   el.className = cls;
-  const a = { el, frames, off: opts.off || Math.floor(Math.random() * 4), flip: !!opts.flip };
+  const a = { el, frames, off: opts.off || Math.floor(Math.random() * 8), flip: !!opts.flip };
   draw(a);
   live.add(a);
   return el;

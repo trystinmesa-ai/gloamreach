@@ -31,7 +31,10 @@ Status legend: ✅ done & tested · 🟡 built, needs more testing/tuning · ⬜
 - ✅ v0.7.0 card animations: each card picks a hero motion (dash/cast/brace/rise/hop) and an effect (slash, bolt, vines, smash, fire, blood, gust, rune, shield, heal, aura) from its type, motif and text (js/ui/fx.js); a card can override with `anim`
 - ✅ v0.7.0 scene art: merchant + cloth/shelf shop layout, reward spoils, one vignette per event (js/art/scenes.js)
 - ✅ v0.7.0 sprite detail pass for every hero and enemy (material texture, rim light, foot shading); Hollow Stag and Sporemother hand-redrawn
-- ⬜ Hand-redraw the remaining enemies at the Hollow Stag's level of detail
+- ✅ v0.8.0 art pass: all 41 enemies and all 5 heroes redrawn (js/art/foes1-3.js, heroes.js) with a shared kit (js/art/kit.js: fur, cloth folds, plates, glowing eyes, halos, tendrils). 8-frame idle cycle at 140ms instead of 4 frames at 260ms. Canvas sizes s36 / m50 / l64 / xl96, hero 56x64.
+- ✅ v0.8.0 layered act backdrops behind the fighters (forest depths, stained-glass nave, fallen Sun-King statue, ribbed flesh cavern); one shared enemy scale per fight with slight overlap so every enemy stays on the same pixel grid
+- ⬜ Hollow Stag and Sporemother still use their v0.7 drawings (centered in the bigger canvas); redraw at 96px
+- `tests/gallery.html?s=3&heroes=1` shows every sprite animated (`&ids=a,b` to filter)
 - ✅ v0.7.0 taps: taps during animations are queued, not dropped; tap a selected card again to play it; overlays never swallow taps
 - ✅ v0.7.0 keyword boxes list every status a card mentions (bracketed or not) in combat, rewards, shop and deck
 - ✅ v0.7.0 digits use the Tiny5 font so 5 and S no longer look alike

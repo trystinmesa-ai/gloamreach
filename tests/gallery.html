@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Gloamreach sprite gallery</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{background:#0c0a12;color:#ccc;font:11px monospace;margin:0;padding:6px}
+.g{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end}.c{background:#1a2420;padding:4px;text-align:center}
+canvas{image-rendering:pixelated;display:block}</style>
+<div id="g" class="g"></div>
+<script type="module">
+import '../js/content/index.js';
+import { R } from '../js/engine/registry.js';
+import { foeFrames, heroFrames } from '../js/art/sprites.js';
+import { animSprite } from '../js/ui/anim.js';
+const q = new URLSearchParams(location.search), ids = q.get('ids') ? q.get('ids').split(',') : null, sc = +(q.get('s') || 2), only = q.get('id');
+const g = document.getElementById('g');
+const add = (el, name) => { const d = document.createElement('div'); d.className = 'c'; d.append(el, name); g.append(d); };
+if (q.get('heroes')) for (const c of R.all('char')) add(animSprite(heroFrames(c.id), sc), c.id);
+for (const f of R.all('foe')) {
+  if (only && f.id !== only) continue;
+  if (ids && !ids.includes(f.id)) continue;
+  add(animSprite(foeFrames(f.id, f.size), sc), f.id);
+}
+</script>

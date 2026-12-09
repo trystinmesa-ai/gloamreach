@@ -77,20 +77,25 @@ function buildHero() {
   ui.heroEl = el;
 }
 
-function foeScale(f, count) {
+// one shared scale for every enemy so the pixel grid matches; sprites may overlap a little (their canvases have margins)
+function foeScale() {
   const { w, h: fh } = fieldSize();
-  const [sw, sh] = sizeOf(R.foe(f.id).size);
-  // enemies get the right ~62% of the field; they never draw bigger than the shared art scale
-  const avail = (w * 0.62) / Math.max(1, count) - 4;
-  let s = Math.floor(avail / sw);
-  const maxH = fh * GROUND - 64;
-  s = Math.min(s, Math.floor(maxH / sh), artScale());
-  return Math.max(1, s);
+  const list = ui.b.foes.length ? ui.b.foes : ui.b.s.foes;
+  let sumW = 0, maxH = 0;
+  for (const f of list) { const [sw, sh] = sizeOf(R.foe(f.id).size); sumW += sw; maxH = Math.max(maxH, sh); }
+  const avail = w * 0.64;
+  let s = Math.floor((avail * 1.3) / Math.max(1, sumW));
+  s = Math.max(1, Math.min(s, Math.floor((fh * GROUND - 64) / Math.max(1, maxH)), artScale()));
+  // squeeze neighbours together just enough to fit
+  const excess = Math.max(0, sumW * s - avail);
+  ui.foeGap = list.length > 1 ? -Math.ceil(excess / (2 * (list.length - 1))) - 2 : 0;
+  return s;
 }
 
 function makeFoeEl(f, count) {
   const def = R.foe(f.id);
-  const scale = foeScale(f, count);
+  const scale = foeScale();
+  setTimeout(() => { for (const e of ui.els.foes.children) e.style.margin = `0 ${ui.foeGap}px`; }, 0);
   const spr = animSprite(foeFrames(f.id, def.size), scale);
   const el = h('div', { class: 'foe', 'data-uid': f.uid },
     h('div', { class: 'intent' }), spr,

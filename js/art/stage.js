@@ -3,7 +3,7 @@
 // Layout contract with combat.js: feet stand on the line `h * GROUND` from the top.
 import { Spr, hrand } from './px.js';
 
-export const GROUND = 0.72; // fraction of stage height where feet stand
+export const GROUND = 0.76; // fraction of stage height where feet stand
 
 const FLOOR = {
   mirewood: { top: '#2a3f26', a: '#1b2b1a', b: '#131f13', c: '#0b140c', edge: '#4a6a36', speck: ['#3c5a2c', '#5d7d3e', '#1f3320'] },
@@ -22,6 +22,9 @@ export function stageCanvas(id, w, h) {
   const gy = Math.round(h * GROUND) - 6; // floor's back edge sits a little behind the feet
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const c = cv.getContext('2d');
+
+  // ---- layered backdrop: far silhouettes, fog, near silhouettes (sky above stays see-through) ----
+  (BACK[id] || BACK.mirewood)(c, w, h, gy, hrand('back:' + id));
 
   // ---- floor band with depth: lighter near the back edge, darker toward the camera ----
   for (let y = gy; y < h; y++) {
@@ -64,6 +67,123 @@ export function stageCanvas(id, w, h) {
   return cv;
 }
 function ellipse(c, cx, cy, rx, ry) { c.beginPath(); c.ellipse(Math.round(cx), cy, rx, ry, 0, 0, 7); c.fill(); }
+
+// ---------- backdrops ----------
+function fogBand(c, w, y0, y1, rgb, a) {
+  const g = c.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(0.6, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},${a * 0.6})`);
+  c.fillStyle = g; c.fillRect(0, y0, w, y1 - y0);
+}
+function fadeTop(c, w, y0, y1, col) { // silhouettes fade into the live sky above
+  const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, col + '00'); g.addColorStop(1, col + 'ff');
+  return g;
+}
+function trunkSil(c, x, wd, top, gy, col, r, lit) {
+  c.fillStyle = col; c.fillRect(Math.round(x), top, wd, gy - top + 2);
+  // flare + branches
+  c.fillRect(Math.round(x) - 2, gy - 4, wd + 4, 6);
+  for (let k = 0; k < 4; k++) { const by = top + r() * (gy - top) * 0.6, dir = r() < 0.5 ? -1 : 1, len = 5 + r() * 14; for (let j = 0; j < len; j++) c.fillRect(Math.round(x + (dir > 0 ? wd : 0) + dir * j), Math.round(by - j * 0.5), 1, j < len * 0.5 ? 2 : 1); }
+  if (lit) { c.fillStyle = lit; c.fillRect(Math.round(x), top, 1, gy - top); }
+}
+const BACK = {
+  mirewood(c, w, h, gy, r) {
+    const top = Math.round(h * 0.12);
+    // far trunks: tall, thin, hazy
+    for (let i = 0; i < 9; i++) trunkSil(c, r() * w, 3 + r() * 3, top - 20, gy, '#12302699', r, null);
+    fogBand(c, w, gy - 60, gy, '120,190,160', 0.16);
+    // mid trunks with moonlit edges and hanging moss
+    for (let i = 0; i < 5; i++) {
+      const x = w * (0.12 + i * 0.19) + (r() - 0.5) * 14, wd = 6 + r() * 5;
+      trunkSil(c, x, wd, top - 30, gy, '#0b1f17', r, '#2c5a4366');
+      c.fillStyle = '#1f4a30';
+      for (let k = 0; k < 6; k++) { const mx = x + r() * wd, my = top + r() * (gy - top) * 0.5, ml = 4 + r() * 12; c.fillRect(Math.round(mx), Math.round(my), 1, Math.round(ml)); }
+    }
+    // canopy mass across the top, fading into the sky
+    c.fillStyle = fadeTop(c, w, 0, top + 18, '#0a1a14');
+    for (let i = 0; i < 26; i++) { c.beginPath(); c.arc(r() * w, top + r() * 16, 8 + r() * 14, 0, 7); c.fill(); }
+    fogBand(c, w, gy - 30, gy + 2, '140,210,170', 0.22);
+    // will-o-wisps far off
+    for (let i = 0; i < 6; i++) { const x = r() * w, y = gy - 10 - r() * 40; c.fillStyle = 'rgba(196,255,138,0.25)'; c.fillRect(x - 1, y - 1, 3, 3); c.fillStyle = '#c4ff8a'; c.fillRect(x, y, 1, 1); }
+  },
+  cloister(c, w, h, gy, r) {
+    const top = Math.round(h * 0.08);
+    // far nave wall with tall stained-glass windows
+    c.fillStyle = fadeTop(c, w, top - 10, top + 30, '#11142c'); c.fillRect(0, top - 10, w, gy - top + 12);
+    const n = Math.max(3, Math.round(w / 46));
+    for (let i = 0; i < n; i++) {
+      const cx = (i + 0.5) * (w / n), ww = 14, wt = top + 22, wb = gy - 34;
+      c.fillStyle = '#080a1c'; c.fillRect(cx - ww / 2 - 2, wt - 2, ww + 4, wb - wt + 4);
+      c.beginPath(); c.moveTo(cx - ww / 2 - 2, wt); c.lineTo(cx, wt - 14); c.lineTo(cx + ww / 2 + 2, wt); c.fill();
+      // glass panes, dim jewel colours lit from outside
+      const cols = ['#2f6fc4', '#b0241e', '#c48a1c', '#1d5853', '#7032c4'];
+      for (let y = wt - 8; y < wb; y += 4) for (let x = cx - ww / 2; x < cx + ww / 2; x += 4) {
+        const inArch = y >= wt || Math.abs(x + 2 - cx) < (y - (wt - 14)) * 0.55;
+        if (!inArch) continue;
+        c.fillStyle = cols[Math.floor(r() * cols.length)]; c.globalAlpha = 0.35 + r() * 0.3; c.fillRect(x, y, 3, 3);
+      }
+      c.globalAlpha = 1;
+      c.fillStyle = '#080a1c'; c.fillRect(cx - 0.5, wt - 12, 1, wb - wt + 12); c.fillRect(cx - ww / 2, (wt + wb) / 2, ww, 1);
+      // light falling from the window onto the floor
+      c.fillStyle = 'rgba(120,150,255,0.06)'; c.beginPath(); c.moveTo(cx - ww / 2, wb); c.lineTo(cx + ww / 2, wb); c.lineTo(cx + ww * 1.6, gy + 30); c.lineTo(cx - ww * 0.2, gy + 30); c.fill();
+    }
+    // columns between the windows
+    for (let i = 0; i <= n; i++) { const x = i * (w / n) - 4; c.fillStyle = '#0d1026'; c.fillRect(x, top - 10, 8, gy - top + 12); c.fillStyle = '#2a305566'; c.fillRect(x, top - 10, 1, gy - top + 12); }
+    // the flood line: water stains and hanging weed
+    c.fillStyle = 'rgba(40,120,150,0.12)'; c.fillRect(0, gy - 26, w, 26);
+    c.fillStyle = '#1d5853'; for (let i = 0; i < 40; i++) c.fillRect(Math.round(r() * w), gy - 27, 1, 2 + Math.round(r() * 7));
+    fogBand(c, w, gy - 34, gy + 2, '110,140,230', 0.2);
+  },
+  crown(c, w, h, gy, r) {
+    const top = Math.round(h * 0.1);
+    // warm haze wall of the buried throne hall
+    c.fillStyle = fadeTop(c, w, top - 10, top + 40, '#22100a'); c.fillRect(0, top - 10, w, gy - top + 12);
+    // a colossal stone head of the Sun-King, half sunk, lit from the left by fire
+    const cx = Math.round(w * 0.56), hy = gy - 58, R = 30;
+    c.fillStyle = '#3a2214'; c.beginPath(); c.ellipse(cx, hy, R * 0.85, R, 0, 0, 7); c.fill();
+    c.fillRect(cx - R * 1.6, hy + R * 0.6, R * 3.2, gy - hy - R * 0.6 + 2); // shoulders sunk in rubble
+    c.fillStyle = '#6a4024'; c.beginPath(); c.ellipse(cx - 3, hy, R * 0.85 - 3, R - 2, 0, Math.PI * 0.55, Math.PI * 1.45); c.lineTo(cx - 3, hy); c.fill(); // lit left half
+    c.fillStyle = '#3a2214'; c.beginPath(); c.ellipse(cx + 1, hy, R * 0.85 - 6, R - 5, 0, 0, 7); c.fill();
+    // crown
+    c.fillStyle = '#8a6c2e';
+    c.fillRect(cx - R * 0.8, hy - R + 2, R * 1.6, 5);
+    for (let k = 0; k < 5; k++) { const x = cx - R * 0.7 + k * (R * 1.4 / 4); c.beginPath(); c.moveTo(x - 4, hy - R + 3); c.lineTo(x, hy - R - 9 - (k % 2) * 5); c.lineTo(x + 4, hy - R + 3); c.fill(); }
+    c.fillStyle = '#bf9d4c'; c.fillRect(cx - R * 0.8, hy - R + 2, R * 1.6, 1);
+    // face: closed brow, eye sockets (one still glinting gold), nose, a crack
+    c.fillStyle = '#140805'; c.fillRect(cx - 14, hy - 4, 9, 3); c.fillRect(cx + 5, hy - 4, 9, 3);
+    c.fillStyle = '#ffcf8a'; c.fillRect(cx + 8, hy - 3, 3, 1);
+    c.fillStyle = '#2a160c'; c.fillRect(cx - 2, hy - 2, 4, 12); c.fillRect(cx - 7, hy + 16, 14, 2);
+    c.strokeStyle = '#140805'; c.lineWidth = 1; c.beginPath(); c.moveTo(cx - 12, hy - R + 8); c.lineTo(cx - 5, hy - 8); c.lineTo(cx - 10, hy + 12); c.lineTo(cx - 6, hy + 26); c.stroke();
+    // broken colonnade with capitals, in front of the head
+    for (let i = 0; i < 5; i++) {
+      const x = Math.round((i + 0.15) * (w / 5) + (r() - 0.5) * 6), hh = 26 + r() * 60;
+      c.fillStyle = '#1f0f08'; c.fillRect(x, gy - hh, 9, hh + 2); c.fillRect(x - 2, gy - hh, 13, 3);
+      c.fillStyle = '#7a4a2a88'; c.fillRect(x, gy - hh + 3, 1, hh - 3); c.fillRect(x - 2, gy - hh, 13, 1);
+      c.fillStyle = '#1f0f08'; for (let k = 0; k < 3; k++) c.fillRect(x - 1 + r() * 9, gy - hh - 2 - r() * 3, 2 + r() * 3, 3);
+    }
+    // rubble along the floor line
+    for (let i = 0; i < 30; i++) { c.fillStyle = r() < 0.5 ? '#2a160c' : '#4a2c18'; c.fillRect(Math.round(r() * w), gy - 2 - Math.round(r() * 5), 2 + Math.round(r() * 4), 2 + Math.round(r() * 3)); }
+    fogBand(c, w, gy - 60, gy + 2, '240,140,80', 0.16);
+    for (let i = 0; i < 18; i++) { c.fillStyle = r() < 0.5 ? '#ff4a36' : '#ffd88a'; c.globalAlpha = 0.5 + r() * 0.5; c.fillRect(Math.round(r() * w), Math.round(gy - r() * 90), 1, 1); }
+    c.globalAlpha = 1;
+  },
+  heart(c, w, h, gy, r) {
+    const top = Math.round(h * 0.06);
+    // ribbed cavern of flesh: great curved ribs arching overhead
+    c.fillStyle = fadeTop(c, w, top - 10, top + 50, '#1e0510'); c.fillRect(0, top - 10, w, gy - top + 12);
+    for (let i = 0; i < 7; i++) {
+      const x = (i + 0.5) * (w / 7);
+      c.strokeStyle = i % 2 ? '#3c0a1c' : '#4a1022'; c.lineWidth = 5;
+      c.beginPath(); c.moveTo(x - 10, gy + 2); c.quadraticCurveTo(x - 4, top + 10, x + w / 7, top - 10); c.stroke();
+      c.strokeStyle = '#a8977f44'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - 12, gy); c.quadraticCurveTo(x - 6, top + 8, x + w / 7 - 2, top - 12); c.stroke();
+    }
+    // pulsing veins over the walls
+    for (let i = 0; i < 10; i++) { let x = r() * w, y = top + r() * 30; c.fillStyle = r() < 0.4 ? '#c43a3a' : '#62284f'; for (let k = 0; k < 50; k++) { c.fillRect(Math.round(x), Math.round(y), 1, 1); x += (r() - 0.5) * 2.4; y += r() * 1.4; if (y > gy) break; } }
+    // the heart's glow far behind
+    const g = c.createRadialGradient(w * 0.6, gy - 40, 4, w * 0.6, gy - 40, 70); g.addColorStop(0, 'rgba(255,74,54,0.28)'); g.addColorStop(1, 'rgba(255,74,54,0)');
+    c.fillStyle = g; c.fillRect(0, 0, w, gy);
+    fogBand(c, w, gy - 36, gy + 2, '220,60,90', 0.2);
+  },
+};
 
 // ---------- prop helpers (Spr, auto-shaded) ----------
 function mushroom(S, x, y, s, cap = 'fungus', glow = false) {
@@ -110,7 +230,6 @@ const PROPS = {
     for (let x = 18; x < w - 18; x += 10 + Math.floor(r() * 18)) { if (r() < 0.5) fern(S, x, gy + 1, 1, r() < 0.5 ? 'leaf' : 'moss'); }
     mushroom(S, w * 0.08 + 6, gy + 3, 2, 'fungus', true); mushroom(S, w * 0.08 + 12, gy + 4, 1, 'fungus', true);
     mushroom(S, w * 0.93 - 8, gy + 3, 1, 'rust');
-    lanternPost(S, Math.round(w * 0.43), gy + 1, 26);
     rock(S, w * 0.55, gy + 2, 10, 5, 'moss'); rock(S, w * 0.3, gy + 3, 7, 4, 'slate');
     root(S, 14, gy + 8, 30, 1, r); root(S, w - 14, gy + 10, 34, -1, r);
     // foreground grass tufts and a fallen log
@@ -131,9 +250,8 @@ const PROPS = {
     for (const cx of [Math.round(w * 0.24), Math.round(w * 0.76)]) { S.line(cx, 20, cx, 44, 'iron'); S.oval(cx, 48, 4, 3, 'brass'); S.px(cx, 51, 'glowY', 3); S.px(cx - 1, 52, 'glowY', 2); }
     // seaweed draped from the arch
     for (let k = 0; k < 7; k++) vine(S, Math.round(16 + r() * (w - 32)), 24, 8 + Math.floor(r() * 14), r, 'teal', 'glowB');
-    pillarStump(S, Math.round(w * 0.46), gy + 2, 6, 14, 'slate');
     // standing candelabra
-    const cx = Math.round(w * 0.3);
+    const cx = Math.round(w * 0.06);
     S.rect(cx, gy - 18, 2, 20, 'brass'); S.line(cx - 5, gy - 14, cx + 6, gy - 14, 'brass');
     candle(S, cx - 5, gy - 14, 4); candle(S, cx + 5, gy - 14, 4); candle(S, cx, gy - 18, 5);
     for (let k = 0; k < 6; k++) candle(S, Math.round(w * 0.6 + k * 4 + r() * 3), gy + 2 + Math.floor(r() * 3), 2 + Math.floor(r() * 4));
@@ -150,10 +268,9 @@ const PROPS = {
     pillarStump(S, 3, gy + 6, 9, 46, 'sand');
     pillarStump(S, w - 12, gy + 6, 9, 58, 'sand');
     S.rect(w - 14, gy - 52, 13, 3, 'gold');
-    brazier(S, Math.round(w * 0.28), gy + 1);
-    brazier(S, Math.round(w * 0.88), gy + 2);
+    brazier(S, Math.round(w * 0.93), gy + 2);
     // a fallen statue head
-    const hx = Math.round(w * 0.5), hy = gy + 2;
+    const hx = Math.round(w * 0.5), hy = h - 4; // fallen statue head in the foreground
     S.oval(hx, hy - 6, 7, 6, 'sand'); S.rect(hx - 4, hy - 13, 8, 3, 'gold'); S.px(hx - 2, hy - 6, 'ink', 0); S.px(hx + 2, hy - 6, 'ink', 0);
     for (let k = 0; k < 14; k++) rock(S, r() * w, gy + 3 + r() * 10, 3 + r() * 5, 2 + r() * 3, r() < 0.3 ? 'gold' : 'sand');
     // tattered banners and hanging chains with a cracked chandelier
@@ -192,7 +309,7 @@ const PROPS = {
     for (let x = 0; x < w; x++) { const y = 30 + Math.round(Math.sin(x * 0.05) * 6); S.rect(x, y, 1, 4, 'rose'); }
     // pulsing nodules and bone spikes
     for (let k = 0; k < 6; k++) { const x = Math.floor(r() * w); S.circ(x, gy + 2 + r() * 8, 2 + r() * 2, 'rose'); }
-    for (let k = 0; k < 7; k++) { const x = Math.floor(8 + r() * (w - 16)); S.tri(x - 2, gy + 3, x, gy - 7 - r() * 8, x + 2, gy + 3, 'bone'); }
+    for (let k = 0; k < 7; k++) { const x = Math.floor(8 + r() * (w - 16)); const tall = x < w * 0.33 || x > w * 0.95 ? 8 : 2; S.tri(x - 2, gy + 3, x, gy - tall - r() * tall, x + 2, gy + 3, 'bone'); }
     bone(S, w * 0.4, h - 6, 12); bone(S, w * 0.75, h - 9, 9);
   },
 };

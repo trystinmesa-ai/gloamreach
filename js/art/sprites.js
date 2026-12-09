@@ -1,8 +1,16 @@
 // Hero and monster sprites, drawn in code. Each recipe draws one animation frame f (0..3).
 // Heroes face right; monsters face left. f%2 = breath offset, f===2 = blink.
 import { frames, hrand } from './px.js';
+import { NF } from './kit.js';
+import { FOES1 } from './foes1.js';
+import { FOES2 } from './foes2.js';
+import { FOES3 } from './foes3.js';
+import { HEROES2, HERO_SIZE } from './heroes.js';
 
-const SIZES = { s: [34, 34], m: [46, 46], l: [58, 58], xl: [84, 84], hero: [50, 58], thrall: [24, 24] };
+const SIZES = { s: [36, 36], m: [50, 50], l: [64, 64], xl: [96, 96], hero: HERO_SIZE, thrall: [24, 24] };
+const OLD = { s: 34, m: 46, l: 58, xl: 84 };
+// legacy 4-frame recipes on the 8-frame clock: breathe on 2..5, blink once
+const LEGACY = [0, 0, 1, 3, 1, 1, 0, 2];
 export const sizeOf = (k) => SIZES[k] || SIZES.m;
 
 // ---------- shared bits ----------
@@ -290,9 +298,17 @@ const FOES = {
 };
 FOES.gargoyle_r = (S, f) => { FOES.gargoyle_l(S, f); S.px(25, 19, 'glowV', 3); S.px(31, 19, 'glowV', 3); };
 
-export function heroFrames(id) { const [w, h] = SIZES.hero; return frames('hero:' + id, 4, (S, f) => (HEROES[id] || HEROES.hexwife)(S, f), w, h, { detail: true, rim: '#ffd9a0', rimSide: 1 }); }
+export function heroFrames(id) { const [w, h] = SIZES.hero; return frames('hero:' + id, NF, (S, f) => (HEROES2[id] || HEROES2.hexwife)(S, f), w, h, { detail: true, rim: '#ffd9a0', rimSide: 1 }); }
+const NEW_FOES = { ...FOES1, ...FOES2, ...FOES3 };
 export function foeFrames(id, size) {
   const [w, h] = sizeOf(size);
-  return frames('foe:' + id, 4, (S, f) => { const fn = FOES[id]; if (fn) fn(S, f); else { S.oval(w / 2, h / 2, w / 3, h / 3, 'ash'); eyes(S, w / 2 - 3, h / 2, 'glowR', 6, f); } }, w, h, { detail: true, rim: '#b8d4ff', rimSide: -1 });
+  const opt = { detail: true, rim: '#b8d4ff', rimSide: -1 };
+  if (NEW_FOES[id]) return frames('foe:' + id, NF, (S, f) => NEW_FOES[id](S, f), w, h, opt);
+  const o = OLD[size] || OLD.m;
+  return frames('foe:' + id, NF, (S, f) => {
+    const fn = FOES[id], lf = LEGACY[f];
+    if (fn) fn(S, lf); else { S.oval(o / 2, o / 2, o / 3, o / 3, 'ash'); eyes(S, o / 2 - 3, o / 2, 'glowR', 6, lf); }
+    S.shift(Math.round((w - o) / 2), h - o);
+  }, w, h, opt);
 }
-export function thrallFrames(k) { const [w, h] = SIZES.thrall; return frames('thrall:' + k, 4, (S, f) => (THRALL_ART[k] || THRALL_ART.skel)(S, f), w, h); }
+export function thrallFrames(k) { const [w, h] = SIZES.thrall; return frames('thrall:' + k, NF, (S, f) => (THRALL_ART[k] || THRALL_ART.skel)(S, LEGACY[f]), w, h); }

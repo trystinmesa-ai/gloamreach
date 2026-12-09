@@ -98,6 +98,15 @@ export class Spr {
     const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
     for (let k = 0; k <= n; k++) { const t = k / n; this.oval(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r0 + (r1 - r0) * t, r0 + (r1 - r0) * t, ramp, lvl); }
   }
+  /** move everything drawn so far by (dx, dy) */
+  shift(dx, dy) {
+    const { w, h } = this, m = new Uint8Array(w * h), l = new Int8Array(w * h), fx = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const a = y * w + x, b = ny * w + nx; m[b] = this.m[a]; l[b] = this.l[a]; fx[b] = this.fix[a];
+    }
+    this.m = m; this.l = l; this.fix = fx;
+  }
   /** mirror left half onto right half (for symmetric creatures) */
   mirror() {
     const W = this.w;

@@ -384,3 +384,8 @@ h1, h2, h3 { margin: 0; font-weight: 700; }
 /* enemies wind up, then strike toward the hero on the left */
 @keyframes lungeL { 0% { transform: none; } 25% { transform: translateX(8px) scaleX(.95); } 50% { transform: translateX(-30px) skewX(6deg); filter: brightness(1.35); } 100% { transform: none; } }
 .lunge-l { animation: lungeL .34s cubic-bezier(.3,.7,.4,1); }
+
+.hero .bars { width: 66%; min-width: 60px; max-width: 104px; }
+.foe .bars { width: 74%; min-width: 46px; max-width: 104px; }
+.hpbar { height: 12px; }
+.hpbar .lbl { font-size: 11px; }
