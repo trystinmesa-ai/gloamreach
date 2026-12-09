@@ -1,6 +1,8 @@
 // Cache-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'gloam-v0.8.0';
+const VERSION = 'gloam-v0.9.0';
 const FONT_CACHE = 'gloam-fonts';
+// Artwork is large and rarely changes: it has its own cache, filled on first use. Bump when any file in assets/ changes.
+const ART_CACHE = 'gloam-art-1';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
@@ -12,15 +14,15 @@ const CORE = [
   'js/content/items.js', 'js/content/enemies/ai.js', 'js/content/enemies/act1.js', 'js/content/enemies/act2.js', 'js/content/enemies/act3.js',
   'js/content/acts.js', 'js/content/events.js',
   'js/run/map.js', 'js/run/run.js',
-  'js/art/px.js', 'js/art/sprites.js', 'js/art/icons.js', 'js/art/bg.js', 'js/art/stage.js', 'js/art/scenes.js', 'js/art/kit.js', 'js/art/foes1.js', 'js/art/foes2.js', 'js/art/foes3.js', 'js/art/heroes.js',
-  'js/ui/dom.js', 'js/ui/anim.js', 'js/ui/cardview.js', 'js/ui/combat.js', 'js/ui/fx.js', 'js/ui/overlays.js', 'js/ui/screens.js',
+  'js/art/px.js', 'js/art/motifs.js', 'js/art/atlas.js', 'js/art/ink.js', 'js/art/backdrop.js',
+  'js/ui/dom.js', 'js/ui/cardview.js', 'js/ui/combat.js', 'js/ui/fx.js', 'js/ui/overlays.js', 'js/ui/screens.js',
 ];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('gloam-') && k !== VERSION && k !== FONT_CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('gloam-') && k !== VERSION && k !== FONT_CACHE && k !== ART_CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
@@ -36,6 +38,16 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.origin !== location.origin) return;
+  if (url.pathname.includes('/assets/')) {
+    e.respondWith(caches.open(ART_CACHE).then(async (c) => {
+      const hit = await c.match(e.request);
+      if (hit) return hit;
+      const res = await fetch(e.request);
+      if (res.status === 200) c.put(e.request, res.clone());
+      return res;
+    }));
+    return;
+  }
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
     return res;

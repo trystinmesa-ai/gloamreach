@@ -2,7 +2,8 @@
 import './content/index.js';
 import { G } from './run/run.js';
 import { closeModal } from './ui/dom.js';
-import { createBackground } from './art/bg.js';
+import { createBackdrop } from './art/backdrop.js';
+import { preload, prefetchAll, preloadSprites } from './art/ink.js';
 import { ACTS } from './content/acts.js';
 import { getMeta } from './core/meta.js';
 import { requestPersist } from './core/save.js';
@@ -10,11 +11,11 @@ import { renderCombat } from './ui/combat.js';
 import * as S from './ui/screens.js';
 import * as Cloud from './core/cloud.js';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 window.__VERSION = VERSION;
 
 const app = document.getElementById('app');
-const bg = createBackground(document.getElementById('bg'));
+const bg = createBackdrop(document.getElementById('bg'));
 let view = 'title';
 
 const settings = getMeta().settings;
@@ -30,17 +31,34 @@ const ROUTES = {
   death: S.renderEnd, victory: S.renderEnd,
 };
 
+// which painting sits behind each screen, and how it is lit
+function BACKDROP(type, act) {
+  switch (type) {
+    case 'combat': return [act, { mode: 'battle' }];
+    case 'shop': return ['shop', {}];
+    case 'rest': return ['rest', { mode: 'menu' }];
+    case 'treasure': return ['crypt', { mode: 'menu' }];
+    case 'victory': return ['title', { mode: 'menu' }];
+    case 'event': case 'reward': return [act, { mode: 'dim', shift: -15, zoom: 1.32 }];
+    case 'actIntro': return [act, { mode: 'menu' }];
+    case 'death': return [act, { mode: 'dim' }];
+    default: return [act, { mode: 'dark' }];
+  }
+}
+window.addEventListener('gloam:backdrop', (e) => bg.set(e.detail, { mode: 'menu', shift: -23, zoom: 1.5 }));
+
 function render() {
   closeModal();
   app.innerHTML = '';
   const r = G.run;
   if (!r) {
-    bg.set('title');
+    if (view === 'charsel') bg.set(S.charBackdrop(), { mode: 'menu', shift: -23, zoom: 1.5 });
+    else bg.set('title', { mode: 'menu' });
     (view === 'charsel' ? S.renderCharSel : S.renderTitle)(app, go, nav);
     return;
   }
   const type = r.screen.type;
-  bg.set(type === 'victory' ? 'title' : ACTS[r.act - 1].id);
+  bg.set(...BACKDROP(type, ACTS[r.act - 1].id));
   const fn = ROUTES[type];
   if (!fn) { console.error('unknown screen', type); r.screen = { type: 'map' }; return render(); }
   try { fn(app, go, nav); }
@@ -69,8 +87,11 @@ window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() =
 window.gloam = { G, render, nav };
 
 bg.start();
-document.fonts && document.fonts.ready.then(render);
-render();
+// first paint waits (briefly) for icons, backdrops, title sprites and fonts so nothing pops in
+Promise.race([
+  Promise.all([preload(), preloadSprites(['hexwife', 'bellmonk', 'gravecaller', 'twiceborn', 'diviner', 'campfire']), document.fonts ? document.fonts.load('600 40px "Grenze Gotisch"').catch(() => {}) : null]),
+  new Promise((r) => setTimeout(r, 9000)),
+]).then(() => { render(); document.getElementById('boot')?.classList.add('done'); setTimeout(() => { document.getElementById('boot')?.remove(); prefetchAll(); }, 1500); });
 requestPersist();
 Cloud.start();
 

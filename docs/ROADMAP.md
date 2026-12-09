@@ -56,6 +56,14 @@ Status legend: ✅ done & tested · 🟡 built, needs more testing/tuning · ⬜
 - ⬜ Next balance pass: Bellmonk is strongest (never dies in Act I), Diviner weakest; Antlered Thing and the triple Chorister pull are the top non-boss killers
 - Known: closing the app during a mid-card choice reverts to the save from before that card was played
 
+## Stage 7 — Lantern-Lit Ink (v0.9.0)
+- ✅ All art redrawn: heroes, foes, thralls, props, icons, 8 scenes, 4 maps (baked in ../gloam-artlab, shipped in assets/)
+- ✅ Every screen rebuilt to match; crowds of 3+ foes stand in two ranks
+- ✅ UI bot: 2 full god-mode runs to victory, no errors
+- ⬜ Card-specific effect animations
+- ⬜ Balance (hard, escalating)
+- ⬜ Frame rate not yet measured on a real phone
+
 ## iPhone PWA limitations (known)
 1. **Install is manual**: Safari → Share → *Add to Home Screen*. There is no install prompt on iOS.
 2. **Safari and the Home Screen app have separate storage.** A run started in Safari does not appear in the

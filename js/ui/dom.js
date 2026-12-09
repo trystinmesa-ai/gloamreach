@@ -20,15 +20,6 @@ export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms * (window.__speed || 1)));
 
-/** Canvas element showing `src` scaled by an integer factor. */
-export function pix(src, scale = 2, cls) {
-  const c = document.createElement('canvas');
-  c.width = src.width * scale; c.height = src.height * scale;
-  const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(src, 0, 0, c.width, c.height);
-  if (cls) c.className = cls;
-  return c;
-}
-
 export function toast(msg) {
   const t = h('div', { class: 'toast' }, msg);
   document.getElementById('toasts').append(t);
@@ -44,7 +35,7 @@ export function openModal(el) {
 }
 export function closeModal() { const m = modalRoot(); m.innerHTML = ''; m.classList.remove('open'); }
 export function sheet(title, body, opts = {}) {
-  const el = h('div', { class: 'sheet' },
+  const el = h('div', { class: 'sheet' + (body.classList?.contains('info') && !opts.footer ? ' dialog' : '') },
     h('div', { class: 'sheet-head' }, h('h2', null, title), opts.right || null, opts.noClose ? null : h('button', { class: 'btn small', onclick: () => { closeModal(); opts.onClose && opts.onClose(); } }, 'Close')),
     h('div', { class: 'sheet-body scroll' }, body),
     opts.footer ? h('div', { class: 'bottombar' }, opts.footer) : null);

@@ -1,14 +1,10 @@
 // Combat screen: field, hand, targeting, drag-to-play, and fx playback.
-import { h, sleep, pix, toast, sheet, closeModal, openModal } from './dom.js';
-import { animSprite } from './anim.js';
+import { h, sleep, toast, sheet, closeModal, openModal } from './dom.js';
 import { cardEl, keywordBoxes } from './cardview.js';
 import { G } from '../run/run.js';
 import * as Run from '../run/run.js';
 import { R, cardDef } from '../engine/registry.js';
-import { heroFrames, foeFrames, thrallFrames, sizeOf } from '../art/sprites.js';
-import { statusIcon, itemIcon, uiIcon } from '../art/icons.js';
-import { stageCanvas, GROUND } from '../art/stage.js';
-import { ACTS } from '../content/acts.js';
+import { sprite, spriteSize, glyph, itemIcon, THRALL_SPRITE } from '../art/ink.js';
 import { topbar, relicbar, showDeck, showPile, showStatusInfo, flashRelic } from './overlays.js';
 import { cardText } from '../engine/text.js';
 import { THRALLS } from '../content/heroes/gravecaller.js';
@@ -32,9 +28,9 @@ export function renderCombat(root, go) {
   const energy = h('div', { class: 'energy' });
   const endBtn = h('button', { class: 'btn gold endturn', onclick: () => endTurn() }, 'End Turn');
   const piles = h('div', { class: 'piles' },
-    h('button', { class: 'pile', onclick: () => showPile('draw') }, pix(uiIcon('book', 'glowB', 16), 1), h('span', { 'data-p': 'draw' })),
-    h('button', { class: 'pile', onclick: () => showPile('disc') }, pix(uiIcon('spiral', 'glowY', 16), 1), h('span', { 'data-p': 'disc' })),
-    h('button', { class: 'pile', onclick: () => showPile('exh') }, pix(uiIcon('flame', 'glowR', 16), 1), h('span', { 'data-p': 'exh' })));
+    h('button', { class: 'pile', onclick: () => showPile('draw') }, glyph('deck'), h('span', { 'data-p': 'draw' })),
+    h('button', { class: 'pile', onclick: () => showPile('disc') }, glyph('discard'), h('span', { 'data-p': 'disc' })),
+    h('button', { class: 'pile', onclick: () => showPile('exh') }, glyph('exhaust'), h('span', { 'data-p': 'exh' })));
   const handzone = h('div', { class: 'handzone' }, energy, piles, endBtn, hand);
   const preview = h('div', { class: 'preview' });
   const screen = h('div', { class: 'screen combat' }, topbar(), relicbar(), field, handzone, preview);
@@ -42,7 +38,7 @@ export function renderCombat(root, go) {
   Object.assign(ui.els, { screen, field, foes, hero, thralls, mech, equips, hand, energy, endBtn, piles, preview });
   buildStage();
   buildHero();
-  ui.fx = new FxLayer(field, artScale());
+  ui.fx = new FxLayer(field);
   update();
   // first-turn intro
   if (b.s.turn === 1 && !b.s.flags.introShown) { b.s.flags.introShown = true; banner(G.run.screen.kind === 'boss' ? R.foe(b.s.foes.find((f) => R.foe(f.id).tier === 'boss')?.id || b.s.foes[0].id).name : G.run.screen.kind === 'elite' ? 'Elite' : 'Battle'); }
@@ -54,53 +50,69 @@ export function renderCombat(root, go) {
 // ---------------- building blocks ----------------
 function fieldSize() { const r = ui.els.field.getBoundingClientRect(); return { w: r.width || 380, h: r.height || 420 }; }
 
-// one art-pixel scale for stage, hero and foes so everything shares the same pixel grid
-function artScale() { const { w, h: fh } = fieldSize(); return w >= 600 && fh > 520 ? 3 : 2; }
-
-function buildStage() {
+// how many CSS px one art px takes; heroes and enemies share it so their sizes stay true to each other
+function artScale() {
   const { w, h: fh } = fieldSize();
-  const S = artScale();
-  const cv = stageCanvas(ACTS[G.run.act - 1].id, Math.ceil(w / S), Math.ceil(fh / S));
-  const el = pix(cv, S, 'stage');
-  ui.els.field.prepend(el);
-  ui.els.field.style.setProperty('--feet', `${(1 - GROUND) * 100}%`);
+  return Math.max(0.3, Math.min(0.66, w / 700, (fh - ui.feet - 40) / 560));
+}
+
+// where characters stand: on the backdrop's ground line, but always leaving room for the bars below
+function buildStage() {
+  const r = ui.els.field.getBoundingClientRect();
+  const ground = window.innerHeight * 0.625;
+  ui.feet = Math.round(Math.max(70, Math.min(r.height * 0.34, r.bottom - ground)));
+  ui.els.field.style.setProperty('--feet', ui.feet + 'px');
 }
 
 function buildHero() {
-  const scale = artScale();
   const el = ui.els.hero;
   el.innerHTML = '';
-  const spr = animSprite(heroFrames(G.run.char), scale);
+  const spr = sprite(G.run.char, artScale());
   spr.addEventListener('click', () => showStatusInfo(ui.b.p, true));
-  const bars = h('div', { class: 'bars' }, h('div', { class: 'hpbar' }, h('div', { class: 'ghost' }), h('div', { class: 'fill' }), h('div', { class: 'lbl' })));
-  el.append(spr, bars, h('div', { class: 'statuses' }));
+  const bars = h('div', { class: 'bars' }, h('div', { class: 'hpbar' }, h('div', { class: 'ghost' }), h('div', { class: 'fill' }), h('div', { class: 'lbl' })), h('div', { class: 'statuses' }));
+  el.append(h('div', { class: 'ground' }), spr, bars);
   ui.heroEl = el;
 }
 
-// one shared scale for every enemy so the pixel grid matches; sprites may overlap a little (their canvases have margins)
+// enemies shrink together, never below what reads well; their frames carry margins, so neighbours may overlap a little
 function foeScale() {
   const { w, h: fh } = fieldSize();
   const list = ui.b.foes.length ? ui.b.foes : ui.b.s.foes;
   let sumW = 0, maxH = 0;
-  for (const f of list) { const [sw, sh] = sizeOf(R.foe(f.id).size); sumW += sw; maxH = Math.max(maxH, sh); }
+  for (const f of list) { const s = spriteSize(f.id); sumW += s.w * s.k; maxH = Math.max(maxH, (s.h - s.foot) * s.k); }
   const avail = w * 0.64;
-  let s = Math.floor((avail * 1.3) / Math.max(1, sumW));
-  s = Math.max(1, Math.min(s, Math.floor((fh * GROUND - 64) / Math.max(1, maxH)), artScale()));
-  // squeeze neighbours together just enough to fit
-  const excess = Math.max(0, sumW * s - avail);
-  ui.foeGap = list.length > 1 ? -Math.ceil(excess / (2 * (list.length - 1))) - 2 : 0;
-  return s;
+  const squeeze = list.length > 3 ? 2 : list.length > 2 ? 1.75 : list.length > 1 ? 1.4 : 1.12;
+  return Math.max(0.26, Math.min(artScale(), (avail * squeeze) / Math.max(1, sumW), (fh - ui.feet - 44) / Math.max(1, maxH)));
+}
+
+// each enemy gets a slot sized by its bulk; crowds stand in two ranks so nobody's bars collide
+function layoutFoes() {
+  const list = ui.b.s.foes.filter((f) => !f.dead && ui.foeEls.has(f.uid));
+  const n = list.length;
+  if (!n) return;
+  const left = 0.37;
+  ui.els.hero.style.left = n > 2 ? '-8%' : '';
+  ui.els.foes.style.left = left * 100 + '%';
+  const lane = fieldSize().w * (1 - left) - (n > 2 ? 14 : 4);
+  const bulk = list.map((f) => { const s = spriteSize(f.id); return Math.sqrt(s.w * s.k); });
+  const total = bulk.reduce((a, x) => a + x, 0);
+  list.forEach((f, i) => {
+    const el = ui.foeEls.get(f.uid), slot = (lane * bulk[i]) / total, back = n > 2 && i % 2 === 0;
+    const def = R.foe(f.id), full = def.tier === 'boss' ? 168 : def.tier === 'elite' ? 118 : 88;
+    el.style.width = slot + 'px';
+    el.classList.toggle('back', back);
+    el.style.setProperty('--barw', Math.min(full, n > 2 ? Math.min(78, slot * 1.3) : slot - 14) + 'px');
+  });
 }
 
 function makeFoeEl(f, count) {
   const def = R.foe(f.id);
   const scale = foeScale();
-  setTimeout(() => { for (const e of ui.els.foes.children) e.style.margin = `0 ${ui.foeGap}px`; }, 0);
-  const spr = animSprite(foeFrames(f.id, def.size), scale);
+  const spr = sprite(f.id, scale);
   const el = h('div', { class: 'foe', 'data-uid': f.uid },
-    h('div', { class: 'intent' }), spr,
-    h('div', { class: 'bars' }, h('div', { class: 'hpbar' }, h('div', { class: 'ghost' }), h('div', { class: 'fill' }), h('div', { class: 'lbl' }))),
-    h('div', { class: 'statuses' }));
+    h('div', { class: 'ground' }), h('div', { class: 'intent' }), spr,
+    h('div', { class: 'bars' }, h('div', { class: 'hpbar' }, h('div', { class: 'ghost' }), h('div', { class: 'fill' }), h('div', { class: 'lbl' })), h('div', { class: 'statuses' })));
+  if (['elite', 'boss'].includes(def.tier)) el.classList.add(def.tier);
   el.addEventListener('click', (e) => { e.stopPropagation(); onFoeTap(f.uid); });
   el.style.order = ui.b.s.foes.indexOf(f);
   return el;
@@ -131,16 +143,16 @@ function renderStatuses(el, ent) {
   for (const id of ids) {
     const def = R.status(id);
     const n = ent.st[id];
-    const st = h('div', { class: 'st' + (old[id] !== id + n ? ' pop' : '') }, pix(statusIcon(def.icon), 1), (def.power && n === 1) || id === 'bulwark' || id === 'stoneskin' ? null : h('b', null, n));
+    const st = h('div', { class: 'st' + (old[id] !== id + n ? ' pop' : '') }, glyph(def.icon), (def.power && n === 1) || id === 'bulwark' || id === 'stoneskin' ? null : h('b', null, n));
     box.append(st);
   }
 }
 
 function intentEl(f) {
   const box = h('div', { class: 'intent' });
-  if (G.run.relics.some((r) => R.relic(r.id).hidesIntent)) { box.append(pix(statusIcon('unknown'), 2)); return box; }
+  if (G.run.relics.some((r) => R.relic(r.id).hidesIntent)) { box.append(glyph('unknown')); return box; }
   for (const it of ui.b.intent(f)) {
-    box.append(pix(statusIcon(it.t), 2));
+    box.append(glyph(it.t, 'i-' + it.t));
     if (it.t === 'atk') box.append(h('span', { class: 'atk' }, it.hits > 1 ? `${it.v}x${it.hits}` : it.v));
   }
   return box;
@@ -150,7 +162,6 @@ function intentEl(f) {
 function update() {
   const b = ui.b, s = b.s;
   // foes
-  const alive = s.foes.filter((f) => !f.dead || ui.foeEls.has(f.uid));
   const count = s.foes.filter((f) => !f.dead).length;
   for (const f of s.foes) {
     let el = ui.foeEls.get(f.uid);
@@ -164,12 +175,12 @@ function update() {
     el.classList.toggle('targetable', !!needsTarget());
     el.classList.toggle('target', s.focus === f.uid && G.run.char === 'gravecaller');
   }
-  void alive;
+  layoutFoes();
   // hero
   setHp(ui.heroEl, s.p.hp, s.p.maxHp, s.p.block);
   renderStatuses(ui.heroEl, s.p);
   // energy & piles
-  ui.els.energy.textContent = `${s.energy}/${s.baseEnergy}`;
+  ui.els.energy.innerHTML = `<b>${s.energy}</b><small>/${s.baseEnergy}</small>`;
   ui.els.energy.classList.toggle('empty', s.energy === 0);
   for (const sp of ui.els.piles.querySelectorAll('[data-p]')) sp.textContent = s[sp.dataset.p].length;
   const anyPlayable = s.hand.some((c) => b.canPlay(c));
@@ -195,7 +206,7 @@ function renderMech() {
   ui.els.thralls.innerHTML = '';
   if (ch === 'gravecaller') {
     for (const t of m.thralls || []) {
-      const el = h('div', { class: 'thrall', 'data-id': t.id }, h('div', { class: 'ta' }, h('span', { class: 'a' }, pix(statusIcon('atk'), 1), t.atk), h('span', { class: 'h' }, pix(statusIcon('heart'), 1), t.hp)), animSprite(thrallFrames(t.k), 2));
+      const el = h('div', { class: 'thrall', 'data-id': t.id }, h('div', { class: 'ta' }, h('span', { class: 'a' }, glyph('atk'), t.atk), h('span', { class: 'h' }, glyph('heart'), t.hp)), sprite(THRALL_SPRITE[t.k] || 't_skel', artScale() * 0.82));
       el.addEventListener('click', () => toast(`${Run_THRALL(t.k)}: ${t.atk} attack, ${t.hp}/${t.max} HP`));
       ui.els.thralls.append(el);
     }
@@ -230,7 +241,7 @@ function renderEquips() {
     const cur = ui.b.s.eq[slot] || 0, max = def.charge.max;
     const ready = cur >= max;
     const el = h('button', { class: 'eq' + (ready ? ' ready' : '') + (ui.armed && ui.armed.slot === slot ? ' armed' : '') },
-      pix(itemIcon('equip', def.id, def.art), 1), h('div', { class: 'charge', style: { width: `${Math.min(100, (cur / max) * 100)}%` } }));
+      itemIcon('equip', def.id, def.art), h('div', { class: 'charge', style: { width: `${Math.min(100, (cur / max) * 100)}%` } }));
     el.addEventListener('click', () => onEquip(slot));
     box.append(el);
   }
@@ -255,7 +266,7 @@ function layoutHand() {
   const n = s.hand.length;
   const cw = 104;
   const seen = new Set();
-  const spread = Math.min(cw * 0.86, (W - cw - 28) / Math.max(1, n - 1));
+  const spread = Math.min(cw * 0.86, (W - cw - 12) / Math.max(1, n - 1));
   s.hand.forEach((c, i) => {
     seen.add(c.u);
     let el = ui.cardEls.get(c.u);
@@ -499,14 +510,14 @@ async function impact(style, uid, first) {
   const t = ui.fx.at(el), F = ui.fx;
   const cols = style.cols;
   switch (style.hit) {
-    case 'bolt': if (first) { const h0 = F.at(sprOf('p')); await F.bolt({ x: h0.x + h0.w * 0.3, y: h0.y - h0.h * 0.1 }, t, cols); } else F.burst(t.x, t.y, cols, 12); break;
+    case 'bolt': if (first) { const h0 = F.at(sprOf('p')); await F.bolt({ x: h0.x + h0.w * 0.3, y: h0.y - h0.h * 0.05 }, t, cols); } else F.burst(t.x, t.y, cols, 12); break;
     case 'vines': F.vines(t.x, t.y + t.h * 0.5, t.h * 0.8, RAMPS.leaf.map((x, i) => (i === 3 ? RAMPS.glowG[3] : x))); break;
     case 'smash': F.smash(t.x, t.y, cols); break;
     case 'fire': F.fire(t.x, t.y + t.h * 0.2, t.w * 0.8); F.burst(t.x, t.y, cols, 8); break;
-    case 'blood': F.slash(t.x, t.y, t.w * 0.45, [RAMPS.blood[1], RAMPS.blood[3], RAMPS.rose[4], '#fff'], -0.5); break;
-    case 'gust': for (let k = 0; k < 3; k++) setTimeout(() => F.slash(t.x, t.y - 6 + k * 6, t.w * 0.5, cols, 0), k * 50); break;
+    case 'blood': F.slash(t.x, t.y, t.w * 0.36, [RAMPS.blood[1], RAMPS.blood[3], RAMPS.rose[4], '#fff'], -0.5); break;
+    case 'gust': for (let k = 0; k < 3; k++) setTimeout(() => F.slash(t.x, t.y - 16 + k * 16, t.w * 0.5, cols, 0), k * 50); break;
     case 'rune': F.rune(t.x, t.y - t.h * 0.2, cols); break;
-    default: F.slash(t.x, t.y, Math.max(8, t.w * 0.45), cols, first ? -0.7 : 0.7);
+    default: F.slash(t.x, t.y, Math.max(34, t.w * 0.36), cols, first ? -0.7 : 0.7);
   }
 }
 
@@ -518,7 +529,7 @@ async function playFx(list) {
       case 'dmg': {
         const el = entEl(fx.uid);
         if (el && fx.attack && ui.fx) {
-          if (fx.uid === 'p') { const t = ui.fx.at(sprOf('p')); ui.fx.claw(t.x, t.y); }
+          if (fx.uid === 'p') { const t = ui.fx.at(sprOf('p')); ui.fx.claw(t.x, t.y, t.w * 0.28); }
           else if (ui.style && ui.style.hit) { await impact(ui.style, fx.uid, !ui.hitOnce); ui.hitOnce = true; }
         }
         if (el) {
@@ -546,7 +557,7 @@ async function playFx(list) {
         }
         await sleep(40); break;
       }
-      case 'die': { if (!fx.uid) { renderMech(); await sleep(60); break; } if (ui.fx && fx.uid !== 'p' && sprOf(fx.uid)) { const t = ui.fx.at(sprOf(fx.uid)); ui.fx.burst(t.x, t.y, [RAMPS.ash[1], RAMPS.ash[3], RAMPS.bone[3]], 26, 0.07, 600, 0.0003); } const el = entEl(fx.uid); if (el && fx.uid !== 'p') { el.classList.add('dead'); } await sleep(200); break; }
+      case 'die': { if (!fx.uid) { renderMech(); await sleep(60); break; } if (ui.fx && fx.uid !== 'p' && sprOf(fx.uid)) { const t = ui.fx.at(sprOf(fx.uid)); ui.fx.burst(t.x, t.y, [RAMPS.ash[1], RAMPS.ash[3], RAMPS.bone[3]], 34, 0.16, 700, 0.0005); } const el = entEl(fx.uid); if (el && fx.uid !== 'p') { el.classList.add('dead'); } await sleep(200); break; }
       case 'lunge': { const el = entEl(fx.uid); pulse(el, 'lunge-l', 300); await sleep(170); break; }
       case 'foeAct': {
         ui.style = null;
@@ -556,13 +567,13 @@ async function playFx(list) {
         break;
       }
       case 'spawn': update(); await sleep(200); break;
-      case 'energy': pulse(ui.els.energy, 'pulse'); ui.els.energy.textContent = `${fx.energy}/${b.s.baseEnergy}`; break;
+      case 'energy': pulse(ui.els.energy, 'pulse'); ui.els.energy.innerHTML = `<b>${fx.energy}</b><small>/${b.s.baseEnergy}</small>`; break;
       case 'bell': { const r = h('div', { class: 'ring' }); ui.els.field.append(r); setTimeout(() => r.remove(), 650); floatAt('p', 'BONG', 'txt'); await sleep(260); break; }
       case 'text': floatAt(fx.uid, fx.msg, 'txt'); await sleep(200); break;
       case 'phase': banner(fx.msg, 1600); await sleep(1200); break;
       case 'relic': flashRelic(fx.id); break;
       case 'summon': case 'thrallDie': case 'thrallHit': renderMech();
-        if (ui.fx && fx.type !== 'thrallHit') { const tr = ui.els.thralls.querySelector(`[data-id="${fx.id}"]`) || ui.els.thralls; const t = ui.fx.at(tr); ui.fx.burst(t.x, t.y + t.h * 0.3, [RAMPS.bone[2], RAMPS.bone[4], RAMPS.glowB[2]], 16, 0.06, 420); } await sleep(fx.type === 'thrallHit' ? 120 : 90); break;
+        if (ui.fx && fx.type !== 'thrallHit') { const tr = ui.els.thralls.querySelector(`[data-id="${fx.id}"]`) || ui.els.thralls; const t = ui.fx.at(tr); ui.fx.burst(t.x, t.y + t.h * 0.3, [RAMPS.bone[2], RAMPS.bone[4], RAMPS.glowB[2]], 18, 0.12, 420); } await sleep(fx.type === 'thrallHit' ? 120 : 90); break;
       case 'thrallAtk': { const el = ui.els.thralls.querySelector(`[data-id="${fx.id}"]`); pulse(el, 'lunge-r', 300); await sleep(140); break; }
       case 'spendDie': case 'reroll': renderMech(); await sleep(60); break;
       case 'flip': layoutHand(); await sleep(120); break;

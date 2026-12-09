@@ -2,7 +2,7 @@
 import { h } from './dom.js';
 import { cardDef, baseCost, R } from '../engine/registry.js';
 import { cardText, keywordsOf } from '../engine/text.js';
-import { cardArt } from '../art/icons.js';
+import { cardArt, CW, CH } from '../art/ink.js';
 
 const TYPE_NAME = { attack: 'Attack', skill: 'Skill', power: 'Power', curse: 'Curse', status: 'Status' };
 const CHAR_NAME = { hexwife: 'Hexwife', bellmonk: 'Bellmonk', gravecaller: 'Gravecaller', twiceborn: 'Twice-Born', diviner: 'Diviner', any: 'Neutral' };
@@ -21,14 +21,20 @@ export function cardEl(c, opts = {}) {
   }
   if (d.glyph) el.append(h('div', { class: 'glyph ' + d.glyph }));
   if (base.faces) el.append(h('div', { class: 'face ' + ((c.f || 0) ? 'shade' : 'light') }, (c.f || 0) ? '☾' : '☀'));
-  el.append(h('div', { class: 'name' }, d.name + (c.up ? '+' : '')));
-  const art = cardArt(c.id, base.art, base.char, d.type, base.faces ? (c.f || 0) : 0);
-  const ac = document.createElement('canvas'); ac.width = 48; ac.height = 30; ac.className = 'art';
+  const name = d.name + (c.up ? '+' : ''), text = cardText(c, g, opts.tgt), plain = text.replace(/<[^>]+>/g, '');
+  el.append(h('div', { class: 'name' }, name));
+  const art = cardArt(c.id, base.art, base.char, d.type, plain, base.faces ? (c.f || 0) : 0);
+  const ac = document.createElement('canvas'); ac.width = CW; ac.height = CH;
   ac.getContext('2d').drawImage(art, 0, 0);
-  el.append(ac);
+  el.append(h('div', { class: 'art' }, ac));
   const glyphName = d.glyph ? ' · ' + d.glyph[0].toUpperCase() + d.glyph.slice(1) : '';
-  el.append(h('div', { class: 'type' }, (TYPE_NAME[d.type] || d.type) + glyphName));
-  el.append(h('div', { class: 'text' }, h('div', { html: cardText(c, g, opts.tgt) })));
+  el.append(h('div', { class: 'type' }, h('span', null, (TYPE_NAME[d.type] || d.type) + glyphName)));
+  // pick the largest text size whose estimated line count fits the box
+  const segs = text.split(/<br\s*\/?>|\n/).map((t) => t.replace(/<[^>]+>/g, '').length).filter(Boolean);
+  const lines = (perLine) => segs.reduce((a, n) => a + Math.ceil(n / perLine), 0);
+  const size = plain.length < 24 && lines(14) <= 2 ? ' l' : lines(15) <= 3 ? '' : lines(16) <= 4 ? ' s' : lines(18) <= 5 ? ' xs' : ' xxs';
+  el.append(h('div', { class: 'text' + size }, h('div', { html: text })));
+  el.querySelector('.name').style.setProperty('--nf', name.length > 18 ? 0.083 : name.length > 14 ? 0.094 : name.length > 11 ? 0.106 : 0.12);
   return el;
 }
 

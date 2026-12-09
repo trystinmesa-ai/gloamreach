@@ -1,11 +1,11 @@
 // Shared chrome and overlay sheets: top bar, relic bar, deck/pile viewers, inspect sheets, settings.
-import { h, pix, toast, sheet, closeModal, openModal } from './dom.js';
+import { h, toast, sheet, closeModal, openModal } from './dom.js';
 import { cardEl, keywordBoxes, CHAR_NAME } from './cardview.js';
 import { G } from '../run/run.js';
 import * as Run from '../run/run.js';
 import { R, cardDef } from '../engine/registry.js';
 import { richText, GLOSSARY } from '../engine/text.js';
-import { itemIcon, statusIcon, uiIcon } from '../art/icons.js';
+import { itemIcon, glyph, icon, sprite, spriteSize } from '../art/ink.js';
 import { useDraughtInCombat, combatActive } from './combat.js';
 import { getMeta, saveMeta, CHAR_ORDER } from '../core/meta.js';
 import { ACTS } from '../content/acts.js';
@@ -24,15 +24,23 @@ export function topbar() {
     const id = r.draughts[i];
     if (!id) { dr.append(h('div', { class: 'dslot empty' })); continue; }
     const def = R.draught(id);
-    dr.append(h('button', { class: 'dslot', onclick: () => draughtSheet(i) }, pix(itemIcon('draught', id, def.art, def.char), 1)));
+    dr.append(h('button', { class: 'dslot', onclick: () => draughtSheet(i) }, itemIcon('draught', id, def.art)));
   }
+  const ratio = Math.max(0, Math.min(1, hp / maxHp));
   return h('div', { class: 'topbar' },
-    h('div', { class: 'stat hp' }, pix(uiIcon('heart', 'glowR', 16), 1), `${Math.max(0, hp)}/${maxHp}`),
-    h('div', { class: 'stat gold' }, pix(uiIcon('coin', 'glowY', 16), 1), r.gold),
+    h('button', { class: 'tb-hp' + (ratio <= 0.3 ? ' low' : ''), onclick: () => heroSheet(), 'aria-label': 'Health' }, glyph('heart'), h('div', { class: 'tb-bar' }, h('div', { class: 'fill', style: { transform: `scaleX(${ratio})` } }), h('span', null, `${Math.max(0, hp)}/${maxHp}`))),
+    h('div', { class: 'tb-gold' }, glyph('coin'), r.gold),
     dr,
     h('div', { class: 'grow' }),
-    h('button', { class: 'iconbtn', onclick: () => showDeck(), 'aria-label': 'Deck' }, pix(uiIcon('book', 'glowB', 16), 1), h('span', { class: 'badge' }, r.deck.length)),
-    h('button', { class: 'iconbtn', onclick: () => settingsSheet(), 'aria-label': 'Menu' }, pix(uiIcon('rune', 'glowV', 16), 1)));
+    h('button', { class: 'iconbtn', onclick: () => showDeck(), 'aria-label': 'Deck' }, glyph('deck'), h('span', { class: 'badge' }, r.deck.length)),
+    h('button', { class: 'iconbtn', onclick: () => settingsSheet(), 'aria-label': 'Menu' }, glyph('menu')));
+}
+
+/** Who you are playing this run: portrait, passive, Bond. */
+export function heroSheet() {
+  const ch = R.char(G.run.char);
+  sheet(ch.name, h('div', { class: 'info' }, h('div', { class: 'portrait' }, sprite(ch.id, 0.5)), h('div', { class: 'dim center' }, ch.title),
+    h('div', { class: 'kwbox' }, h('span', { class: 'kw' }, ch.passive.name + ': '), h('span', { html: richText(ch.passive.text) })), itemInfo('relic', ch.relic)));
 }
 
 export function relicbar() {
@@ -41,13 +49,13 @@ export function relicbar() {
   for (const rel of r.relics) {
     const def = R.relic(rel.id);
     const cnt = def.counter ? def.counter(rel.data, G.battle) : null;
-    bar.append(h('button', { class: 'relic', 'data-id': rel.id, onclick: () => relicSheet(rel.id) }, pix(itemIcon('relic', rel.id, def.art, def.char), 1), cnt != null ? h('span', { class: 'cnt' }, cnt) : null));
+    bar.append(h('button', { class: 'relic', 'data-id': rel.id, onclick: () => relicSheet(rel.id) }, itemIcon('relic', rel.id, def.art), cnt != null ? h('span', { class: 'cnt' }, cnt) : null));
   }
   for (const slot of ['weapon', 'armor', 'charm']) {
     const it = r.equip[slot];
     if (!it || combatActive()) continue;
     const def = R.equip(it.id);
-    bar.append(h('button', { class: 'relic equip', onclick: () => equipSheet(it.id) }, pix(itemIcon('equip', it.id, def.art), 1)));
+    bar.append(h('button', { class: 'relic equip', onclick: () => equipSheet(it.id) }, itemIcon('equip', it.id, def.art)));
   }
   bar.append(h('div', { class: 'floor' }, `${ACTS[r.act - 1].sub} · Floor ${r.stats.floors}`));
   return bar;
@@ -63,10 +71,10 @@ export function flashRelic(id) {
 const RAR = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', boss: 'Boss', shop: 'Shop', starter: 'Starter', special: 'Special' };
 export function itemInfo(kind, id) {
   const def = kind === 'relic' ? R.relic(id) : kind === 'equip' ? R.equip(id) : R.draught(id);
-  const icon = pix(itemIcon(kind, id, def.art, def.char), 3);
+  const big = h('div', { class: 'socket big' + (def.rarity ? ' ' + def.rarity : '') }, itemIcon(kind, id, def.art));
   const sub = kind === 'relic' ? `${RAR[def.rarity] || ''} relic${def.char ? ' · ' + CHAR_NAME[def.char] : ''}` : kind === 'equip' ? `${def.slot[0].toUpperCase() + def.slot.slice(1)} · equipment` : 'Draught';
   const box = h('div', { class: 'info' },
-    h('div', { class: 'center' }, icon),
+    h('div', { class: 'center' }, big),
     h('h3', { class: 'center' }, def.name), h('div', { class: 'dim center' }, sub),
     h('p', { html: richText(def.text || '') }));
   if (kind === 'equip') {
@@ -104,7 +112,7 @@ export function showDeck(opts = {}) {
     grid.append(el);
   }
   if (!cards.length) grid.append(h('p', { class: 'dim' }, 'Empty.'));
-  sheet(opts.title || `Deck (${cards.length})`, grid);
+  sheet(opts.title || `Deck (${cards.length})`, grid, { onClose: opts.onClose });
 }
 export function showPile(which) {
   const b = G.battle;
@@ -116,7 +124,9 @@ export function showPile(which) {
   showDeck({ cards, title: `${names[which]} (${cards.length})` });
 }
 export function cardZoom(c) {
-  const wrap = h('div', { class: 'zoom', onclick: (e) => { if (e.target === wrap) closeModal(); } });
+  const under = document.querySelector('#modal').firstChild; // closing returns to the sheet this was opened from
+  const close = () => (under ? openModal(under) : closeModal());
+  const wrap = h('div', { class: 'zoom', onclick: (e) => { if (e.target === wrap) close(); } });
   const up = c.up ? null : (R.card(c.id).upgrade || R.card(c.id).faces) && !['curse', 'status'].includes(cardDef(c).type) ? { ...c, up: 1 } : null;
   let showUp = false;
   const holder = h('div', { class: 'zoomcard' });
@@ -128,7 +138,7 @@ export function cardZoom(c) {
   draw();
   const bar = h('div', { class: 'bottombar' },
     up ? h('button', { class: 'btn small', onclick: (e) => { showUp = !showUp; e.target.textContent = showUp ? 'Show base' : 'Show upgraded'; draw(); } }, 'Show upgraded') : null,
-    h('button', { class: 'btn small', onclick: () => closeModal() }, 'Close'));
+    h('button', { class: 'btn small', onclick: close }, 'Close'));
   wrap.append(holder, bar);
   openModal(h('div', { class: 'sheet' }, wrap));
 }
@@ -162,7 +172,7 @@ export function showStatusInfo(ent, isPlayer) {
     const d = R.status(id);
     const n = ent.st[id];
     const desc = typeof d.desc === 'function' ? d.desc(n, ent) : d.desc || '';
-    body.append(h('div', { class: 'row' }, pix(statusIcon(d.icon), 2), h('div', null, h('b', null, `${d.name}${d.power && n === 1 ? '' : ' ' + n}`), h('div', { html: richText(desc) }))));
+    body.append(h('div', { class: 'row st-row' }, glyph(d.icon), h('div', null, h('b', null, `${d.name}${d.power && n === 1 ? '' : ' ' + n}`), h('div', { html: richText(desc) }))));
   }
   if (isPlayer && G.run.char === 'gravecaller' && ent.mech.thralls && ent.mech.thralls.length) {
     body.append(h('div', { class: 'dim' }, 'Thralls take hits before you, front to back.'));
@@ -238,14 +248,14 @@ export function glossarySheet() {
   sheet('Keywords', body);
 }
 export function howToSheet() {
-  const P = (t) => h('p', { html: richText(t) });
+  const P = (ic, t) => h('div', { class: 'howrow' }, h('div', { class: 'socket' }, icon(ic)), h('p', { html: richText(t) }));
   sheet('How to play', h('div', { class: 'info' },
-    P('Each turn you get energy (the number at bottom left) and draw 5 cards. <b>Tap a card</b> to see it large, then tap <b>Play</b>, or tap an enemy to target it. You can also <b>drag</b> a card upward to play it.'),
-    P('The icon above each enemy shows what it will do next turn. A red number is an attack. Gain [Block] to absorb damage; Block disappears at the start of your next turn.'),
-    P('Tap enemies, yourself, relics, equipment and draughts to read what they do. Nothing in this game uses hover.'),
-    P('Equipment charges up during combat. When it glows, tap it to use its active ability.'),
-    P('Choose your path on the map. Elites are harder but drop relics. Rest sites heal you or upgrade a card. Defeat the boss at the end of each act.'),
-    P('Death is permanent. Each run earns <b>Bond</b> with your character, which unlocks new cards and relics. Winning unlocks harder <b>Vigils</b>.')));
+    P('n_rest', 'Each turn you get energy (the number at bottom left) and draw 5 cards. <b>Tap a card</b> to see it large, then tap <b>Play</b>, or tap an enemy to target it. You can also <b>drag</b> a card upward to play it.'),
+    P('n_fight', 'The icon above each enemy shows what it will do next turn. A red number is an attack. Gain [Block] to absorb damage; Block disappears at the start of your next turn.'),
+    P('n_event', 'Tap enemies, yourself, relics, equipment and draughts to read what they do. Nothing in this game uses hover.'),
+    P('n_hone', 'Equipment charges up during combat. When it glows, tap it to use its active ability.'),
+    P('n_treasure', 'Choose your path on the map. Elites are harder but drop relics. Rest sites heal you or upgrade a card. Defeat the boss at the end of each act.'),
+    P('n_boss', 'Death is permanent. Each run earns <b>Bond</b> with your character, which unlocks new cards and relics. Winning unlocks harder <b>Vigils</b>.')));
 }
 
 // ---------------- compendium ----------------
@@ -264,7 +274,7 @@ export function compendiumSheet() {
       list.append(h('div', { class: 'dim center' }, `${seen}/${all.length} discovered`));
       const grid = h('div', { class: 'grid' });
       for (const ch of [...CHAR_ORDER, 'any']) for (const d of all.filter((c) => c.char === ch)) {
-        if (!m.seen.cards[d.id]) { grid.append(h('div', { class: 'card status unknown' }, h('div', { class: 'name' }, '???'))); continue; }
+        if (!m.seen.cards[d.id]) { grid.append(h('div', { class: 'card status unknown' }, h('div', { class: 'cardback' }, icon('n_event')))); continue; }
         const c = { u: 'cmp' + d.id, id: d.id, up: 0 };
         const el = cardEl(c, {});
         el.addEventListener('click', () => cardZoom(c));
@@ -274,12 +284,12 @@ export function compendiumSheet() {
     } else if (cur === 'relics') {
       for (const d of R.all('relic')) {
         const known = m.seen.relics[d.id];
-        list.append(h('div', { class: 'lrow' + (known ? '' : ' locked') }, known ? pix(itemIcon('relic', d.id, d.art, d.char), 1) : h('div', { style: { width: '34px' } }), h('div', null, h('b', null, known ? d.name : '???'), h('div', { html: known ? richText(d.text) : RAR[d.rarity] || '' }))));
+        list.append(h('div', { class: 'lrow' + (known ? '' : ' locked') }, h('div', { class: 'socket' + (known ? ' ' + d.rarity : ' hid') }, itemIcon('relic', d.id, d.art)), h('div', null, h('b', null, known ? d.name : '???'), h('div', { html: known ? richText(d.text) : RAR[d.rarity] || '' }))));
       }
     } else if (cur === 'foes') {
       for (const d of R.all('foe')) {
         const known = m.seen.foes[d.id];
-        list.append(h('div', { class: 'lrow' + (known ? '' : ' locked') }, h('div', null, h('b', null, known ? d.name : '???'), h('div', { class: 'dim' }, known ? `${d.tier || "normal"} · ${d.lore || ""}` : ''))));
+        list.append(h('div', { class: 'lrow foe-row' + (known ? '' : ' locked') }, h('div', { class: 'foe-pic' + (known ? '' : ' hid') }, sprite(d.id, 82 / Math.max(spriteSize(d.id).h, spriteSize(d.id).w) / spriteSize(d.id).k, 'still')), h('div', null, h('b', null, known ? d.name : '???'), h('div', { class: 'dim' }, known ? `${d.tier || "normal"} · ${d.lore || ""}` : ''))));
       }
     } else {
       const s = m.stats;
