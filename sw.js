@@ -1,5 +1,5 @@
 // Cache-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'gloam-v0.6.0';
+const VERSION = 'gloam-v0.7.0';
 const FONT_CACHE = 'gloam-fonts';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
@@ -12,8 +12,8 @@ const CORE = [
   'js/content/items.js', 'js/content/enemies/ai.js', 'js/content/enemies/act1.js', 'js/content/enemies/act2.js', 'js/content/enemies/act3.js',
   'js/content/acts.js', 'js/content/events.js',
   'js/run/map.js', 'js/run/run.js',
-  'js/art/px.js', 'js/art/sprites.js', 'js/art/icons.js', 'js/art/bg.js',
-  'js/ui/dom.js', 'js/ui/anim.js', 'js/ui/cardview.js', 'js/ui/combat.js', 'js/ui/overlays.js', 'js/ui/screens.js',
+  'js/art/px.js', 'js/art/sprites.js', 'js/art/icons.js', 'js/art/bg.js', 'js/art/stage.js', 'js/art/scenes.js',
+  'js/ui/dom.js', 'js/ui/anim.js', 'js/ui/cardview.js', 'js/ui/combat.js', 'js/ui/fx.js', 'js/ui/overlays.js', 'js/ui/screens.js',
 ];
 
 self.addEventListener('install', (e) => {

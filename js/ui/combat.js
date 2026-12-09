@@ -7,15 +7,19 @@ import * as Run from '../run/run.js';
 import { R, cardDef } from '../engine/registry.js';
 import { heroFrames, foeFrames, thrallFrames, sizeOf } from '../art/sprites.js';
 import { statusIcon, itemIcon, uiIcon } from '../art/icons.js';
+import { stageCanvas, GROUND } from '../art/stage.js';
+import { ACTS } from '../content/acts.js';
 import { topbar, relicbar, showDeck, showPile, showStatusInfo, flashRelic } from './overlays.js';
 import { cardText } from '../engine/text.js';
 import { THRALLS } from '../content/heroes/gravecaller.js';
+import { FxLayer, cardStyle } from './fx.js';
+import { RAMPS } from '../art/px.js';
 
 let ui = null;
 
 export function renderCombat(root, go) {
   const b = G.battle;
-  ui = { root, go, b, sel: null, armed: null, busy: false, els: {}, foeEls: new Map(), cardEls: new Map(), go };
+  ui = { root, go, b, sel: null, armed: null, busy: false, queue: [], els: {}, foeEls: new Map(), cardEls: new Map(), go };
   const field = h('div', { class: 'field' });
   const foes = h('div', { class: 'foes' });
   const hero = h('div', { class: 'hero' });
@@ -36,7 +40,9 @@ export function renderCombat(root, go) {
   const screen = h('div', { class: 'screen combat' }, topbar(), relicbar(), field, handzone, preview);
   root.append(screen);
   Object.assign(ui.els, { screen, field, foes, hero, thralls, mech, equips, hand, energy, endBtn, piles, preview });
+  buildStage();
   buildHero();
+  ui.fx = new FxLayer(field, artScale());
   update();
   // first-turn intro
   if (b.s.turn === 1 && !b.s.flags.introShown) { b.s.flags.introShown = true; banner(G.run.screen.kind === 'boss' ? R.foe(b.s.foes.find((f) => R.foe(f.id).tier === 'boss')?.id || b.s.foes[0].id).name : G.run.screen.kind === 'elite' ? 'Elite' : 'Battle'); }
@@ -48,9 +54,20 @@ export function renderCombat(root, go) {
 // ---------------- building blocks ----------------
 function fieldSize() { const r = ui.els.field.getBoundingClientRect(); return { w: r.width || 380, h: r.height || 420 }; }
 
+// one art-pixel scale for stage, hero and foes so everything shares the same pixel grid
+function artScale() { const { w, h: fh } = fieldSize(); return w >= 600 && fh > 520 ? 3 : 2; }
+
+function buildStage() {
+  const { w, h: fh } = fieldSize();
+  const S = artScale();
+  const cv = stageCanvas(ACTS[G.run.act - 1].id, Math.ceil(w / S), Math.ceil(fh / S));
+  const el = pix(cv, S, 'stage');
+  ui.els.field.prepend(el);
+  ui.els.field.style.setProperty('--feet', `${(1 - GROUND) * 100}%`);
+}
+
 function buildHero() {
-  const { h: fh } = fieldSize();
-  const scale = fh > 430 ? 3 : 2;
+  const scale = artScale();
   const el = ui.els.hero;
   el.innerHTML = '';
   const spr = animSprite(heroFrames(G.run.char), scale);
@@ -63,11 +80,12 @@ function buildHero() {
 function foeScale(f, count) {
   const { w, h: fh } = fieldSize();
   const [sw, sh] = sizeOf(R.foe(f.id).size);
-  const avail = (w - 16) / Math.max(1, count) - 6;
+  // enemies get the right ~62% of the field; they never draw bigger than the shared art scale
+  const avail = (w * 0.62) / Math.max(1, count) - 4;
   let s = Math.floor(avail / sw);
-  const maxH = fh * 0.58 - 70;
-  s = Math.min(s, Math.floor(maxH / sh));
-  return Math.max(1, Math.min(3, s));
+  const maxH = fh * GROUND - 64;
+  s = Math.min(s, Math.floor(maxH / sh), artScale());
+  return Math.max(1, s);
 }
 
 function makeFoeEl(f, count) {
@@ -266,9 +284,10 @@ function needsTarget() {
 
 // ---------------- selection & preview ----------------
 function select(u) {
-  if (ui.busy) return;
   ui.armed = null;
-  ui.sel = ui.sel === u ? null : u;
+  // second tap on the selected card plays it (or asks for a target when there are several enemies)
+  if (ui.sel === u) { const c = ui.b.s.hand.find((x) => x.u === u); if (c && ui.b.canPlay(c)) { tryPlay(u); return; } ui.sel = null; update(); return; }
+  ui.sel = u;
   update();
 }
 function deselect() { if (ui.sel || ui.armed) { ui.sel = null; ui.armed = null; update(); } }
@@ -316,7 +335,6 @@ function tryPlay(u, targetUid) {
 
 function onFoeTap(uid) {
   const b = ui.b;
-  if (ui.busy) return;
   if (ui.armed) {
     const a = ui.armed; ui.armed = null;
     if (a.slot) act(() => b.useEquip(a.slot, uid));
@@ -335,7 +353,6 @@ function onFoeTap(uid) {
 function attachCardInput(el, u) {
   let sx = 0, sy = 0, dragging = false, down = false, pid = null, base = '';
   el.addEventListener('pointerdown', (e) => {
-    if (ui.busy) return;
     down = true; dragging = false; sx = e.clientX; sy = e.clientY; pid = e.pointerId; base = el.style.transform;
     try { el.setPointerCapture(pid); } catch {}
   });
@@ -386,7 +403,8 @@ function foeUnder(x, y) {
 
 // ---------------- actions & fx ----------------
 export async function act(fn, opt = {}) {
-  if (ui.busy) return;
+  // taps made while an animation is playing are queued, not dropped
+  if (ui.busy) { ui.queue.push(() => act(fn, opt)); return; }
   const b = ui.b;
   const fromRect = opt.playedU && ui.cardEls.get(opt.playedU) ? ui.cardEls.get(opt.playedU).getBoundingClientRect() : null;
   const ok = fn();
@@ -396,16 +414,19 @@ export async function act(fn, opt = {}) {
     if (fromRect && opt.playedU) flyCard(opt.playedU, fromRect);
     await playFx(b.takeFx());
   } finally { ui.busy = false; }
-  if (b.pend) { update(); showPick(); return; }
+  if (b.pend) { ui.queue = []; update(); showPick(); return; }
   const res = Run.afterAction();
-  if (res === 'won') { update(); banner('Victory'); await sleep(900); ui.go(); return; }
-  if (res === 'lost') { update(); banner('Defeated'); await sleep(1300); ui.go(); return; }
+  if (res === 'won') { ui.queue = []; update(); banner('Victory'); await sleep(900); ui.go(); return; }
+  if (res === 'lost') { ui.queue = []; update(); banner('Defeated'); await sleep(1300); ui.go(); return; }
   update();
+  runQueued();
 }
+function runQueued() { const next = ui.queue.shift(); if (next) next(); }
 
 async function endTurn() {
   const b = ui.b;
-  if (ui.busy || b.s.phase !== 'player' || b.pend) return;
+  if (ui.busy) { if (!ui.queue.endQueued) { ui.queue.endQueued = true; ui.queue.push(() => { ui.queue.endQueued = false; endTurn(); }); } return; }
+  if (b.s.phase !== 'player' || b.pend) return;
   ui.sel = null; ui.armed = null;
   ui.busy = true;
   try {
@@ -420,6 +441,7 @@ async function endTurn() {
   if (res === 'won') { banner('Victory'); await sleep(900); ui.go(); return; }
   if (res === 'lost') { banner('Defeated'); await sleep(1300); ui.go(); return; }
   update();
+  ui.queue = [];
 }
 
 function flyCard(u, rect) {
@@ -451,6 +473,38 @@ export function banner(text, ms = 1100) {
   setTimeout(() => el.remove(), ms);
 }
 
+// ---------- effect helpers ----------
+const sprOf = (uid) => { const el = entEl(uid); return el && (el.querySelector('.spr') || el); };
+function heroMove(kind) {
+  const el = ui.heroEl && ui.heroEl.querySelector('.spr');
+  if (!el || !kind) return;
+  const cls = 'act-' + kind;
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), 420 * (window.__speed || 1));
+}
+function selfEffect(style) {
+  const el = sprOf('p'); if (!el || !ui.fx) return;
+  const p = ui.fx.at(el);
+  if (style.self === 'shield') ui.fx.shield(p.x, p.y, Math.max(p.w, p.h) * 0.55, style.cols);
+  else if (style.self === 'heal') ui.fx.heal(p.x, p.y, p.w);
+  else if (style.self === 'aura') ui.fx.aura(p.x, p.y, p.w, p.h, style.cols, style.ring !== false);
+}
+async function impact(style, uid, first) {
+  const el = sprOf(uid); if (!el || !ui.fx) return;
+  const t = ui.fx.at(el), F = ui.fx;
+  const cols = style.cols;
+  switch (style.hit) {
+    case 'bolt': if (first) { const h0 = F.at(sprOf('p')); await F.bolt({ x: h0.x + h0.w * 0.3, y: h0.y - h0.h * 0.1 }, t, cols); } else F.burst(t.x, t.y, cols, 12); break;
+    case 'vines': F.vines(t.x, t.y + t.h * 0.5, t.h * 0.8, RAMPS.leaf.map((x, i) => (i === 3 ? RAMPS.glowG[3] : x))); break;
+    case 'smash': F.smash(t.x, t.y, cols); break;
+    case 'fire': F.fire(t.x, t.y + t.h * 0.2, t.w * 0.8); F.burst(t.x, t.y, cols, 8); break;
+    case 'blood': F.slash(t.x, t.y, t.w * 0.45, [RAMPS.blood[1], RAMPS.blood[3], RAMPS.rose[4], '#fff'], -0.5); break;
+    case 'gust': for (let k = 0; k < 3; k++) setTimeout(() => F.slash(t.x, t.y - 6 + k * 6, t.w * 0.5, cols, 0), k * 50); break;
+    case 'rune': F.rune(t.x, t.y - t.h * 0.2, cols); break;
+    default: F.slash(t.x, t.y, Math.max(8, t.w * 0.45), cols, first ? -0.7 : 0.7);
+  }
+}
+
 async function playFx(list) {
   const b = ui.b;
   let hpChanged = false;
@@ -458,6 +512,10 @@ async function playFx(list) {
     switch (fx.type) {
       case 'dmg': {
         const el = entEl(fx.uid);
+        if (el && fx.attack && ui.fx) {
+          if (fx.uid === 'p') { const t = ui.fx.at(sprOf('p')); ui.fx.claw(t.x, t.y); }
+          else if (ui.style && ui.style.hit) { await impact(ui.style, fx.uid, !ui.hitOnce); ui.hitOnce = true; }
+        }
         if (el) {
           const ent = b.ent(fx.uid);
           if (fx.n > 0) { floatAt(fx.uid, fx.n, fx.n >= 20 ? 'big' : 'dmg'); pulse(el, 'hitflash', 220); if (window.__shake !== false) pulse(el, 'shake', 280); }
@@ -470,11 +528,23 @@ async function playFx(list) {
       }
       case 'blocked': break;
       case 'block': { const el = entEl(fx.uid); const ent = b.ent(fx.uid); if (el && ent) { floatAt(fx.uid, '+' + fx.n, 'blk'); setHp(el, ent.hp, ent.maxHp, fx.block); } await sleep(70); break; }
-      case 'heal': { const el = entEl(fx.uid); const ent = b.ent(fx.uid); if (el && ent) { floatAt(fx.uid, '+' + fx.n, 'heal'); setHp(el, fx.hp, ent.maxHp, ent.block); } await sleep(80); break; }
-      case 'status': { const el = entEl(fx.uid); const ent = b.ent(fx.uid); if (el && ent) renderStatuses(el, ent); await sleep(40); break; }
-      case 'die': { if (!fx.uid) { renderMech(); await sleep(60); break; } const el = entEl(fx.uid); if (el && fx.uid !== 'p') { el.classList.add('dead'); } await sleep(200); break; }
+      case 'heal': { if (ui.fx && sprOf(fx.uid)) { const t = ui.fx.at(sprOf(fx.uid)); ui.fx.heal(t.x, t.y, t.w); } }
+      // falls through to the number/HP update
+      case 'healNum': { const el = entEl(fx.uid); const ent = b.ent(fx.uid); if (el && ent) { floatAt(fx.uid, '+' + fx.n, 'heal'); setHp(el, fx.hp, ent.maxHp, ent.block); } await sleep(80); break; }
+      case 'status': {
+        const el = entEl(fx.uid); const ent = b.ent(fx.uid);
+        if (el && ent) renderStatuses(el, ent);
+        if (ui.fx && fx.n > 0 && R.has('status', fx.id) && sprOf(fx.uid)) {
+          const kind = R.status(fx.id).kind, t = ui.fx.at(sprOf(fx.uid));
+          if (kind === 'buff' && fx.uid !== 'p' && !ui.style) ui.fx.aura(t.x, t.y, t.w, t.h, RAMPS.glowR, false);
+          if (kind === 'debuff' && fx.uid === 'p' && !ui.style) ui.fx.rune(t.x, t.y - t.h * 0.2, RAMPS.glowV);
+        }
+        await sleep(40); break;
+      }
+      case 'die': { if (!fx.uid) { renderMech(); await sleep(60); break; } if (ui.fx && fx.uid !== 'p' && sprOf(fx.uid)) { const t = ui.fx.at(sprOf(fx.uid)); ui.fx.burst(t.x, t.y, [RAMPS.ash[1], RAMPS.ash[3], RAMPS.bone[3]], 26, 0.07, 600, 0.0003); } const el = entEl(fx.uid); if (el && fx.uid !== 'p') { el.classList.add('dead'); } await sleep(200); break; }
       case 'lunge': { const el = entEl(fx.uid); pulse(el, 'lunge-l', 300); await sleep(170); break; }
       case 'foeAct': {
+        ui.style = null;
         const el = entEl(fx.uid);
         if (el) { const lab = h('div', { class: 'foeact' }, fx.move); el.append(lab); setTimeout(() => lab.remove(), 900); }
         await sleep(380);
@@ -486,12 +556,22 @@ async function playFx(list) {
       case 'text': floatAt(fx.uid, fx.msg, 'txt'); await sleep(200); break;
       case 'phase': banner(fx.msg, 1600); await sleep(1200); break;
       case 'relic': flashRelic(fx.id); break;
-      case 'summon': case 'thrallDie': case 'thrallHit': renderMech(); await sleep(fx.type === 'thrallHit' ? 120 : 90); break;
+      case 'summon': case 'thrallDie': case 'thrallHit': renderMech();
+        if (ui.fx && fx.type !== 'thrallHit') { const tr = ui.els.thralls.querySelector(`[data-id="${fx.id}"]`) || ui.els.thralls; const t = ui.fx.at(tr); ui.fx.burst(t.x, t.y + t.h * 0.3, [RAMPS.bone[2], RAMPS.bone[4], RAMPS.glowB[2]], 16, 0.06, 420); } await sleep(fx.type === 'thrallHit' ? 120 : 90); break;
       case 'thrallAtk': { const el = ui.els.thralls.querySelector(`[data-id="${fx.id}"]`); pulse(el, 'lunge-r', 300); await sleep(140); break; }
       case 'spendDie': case 'reroll': renderMech(); await sleep(60); break;
       case 'flip': layoutHand(); await sleep(120); break;
       case 'shuffle': floatAt('p', 'Shuffle', 'txt'); break;
-      case 'play': await sleep(110); break;
+      case 'play': {
+        const card = ui.b.findCard(fx.u) || { id: fx.id, u: fx.u };
+        ui.style = cardStyle(card, G.run.char); ui.hitOnce = false;
+        heroMove(ui.style.hero);
+        if (ui.style.self) selfEffect(ui.style);
+        // status-only skills: show the rune on their targets right away
+        if (ui.style.hit === 'rune') { const tg = ui.style.all ? ui.b.foes.map((f) => f.uid) : fx.tgt ? [fx.tgt] : []; for (const u of tg) impact(ui.style, u, false); }
+        await sleep(ui.style.hero === 'dash' ? 150 : 110);
+        break;
+      }
       default: break;
     }
   }

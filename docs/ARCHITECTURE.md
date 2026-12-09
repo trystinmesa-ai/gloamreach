@@ -32,8 +32,8 @@ gloam/
       cards/   neutral.js (neutral cards, curses, statuses)
       enemies/ ai.js act1.js act2.js act3.js (act3 also holds the final boss)
     run/    run.js (run state, node flow, rewards, shop, rest, events, saving)  map.js (generation)
-    ui/     dom.js  anim.js (sprite ticker)  cardview.js  combat.js  screens.js  overlays.js
-    art/    px.js (raster + auto-shader)  sprites.js (heroes, thralls, foes)  icons.js (card art, items,
+    ui/     dom.js  anim.js (sprite ticker)  cardview.js  combat.js  fx.js (battle effects layer + card→animation mapping)  screens.js  overlays.js
+    art/    stage.js (battle ground + scenery)  scenes.js (merchant, spoils, event vignettes)  px.js (raster + auto-shader)  sprites.js (heroes, thralls, foes)  icons.js (card art, items,
             statuses, map nodes)  bg.js (animated act backgrounds)
   tests/    sim.html + sim.js (headless auto-play, own save namespace)
             uibot.js (drives the real UI through a run; uses the real save, so clear storage after)

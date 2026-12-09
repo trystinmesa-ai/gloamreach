@@ -5,7 +5,7 @@
   --hp: #c8383a; --hpbg: #3a1418;
   --atk: #8a3226; --skill: #2e5a4a; --power: #5a3a86; --curse: #26101a; --status: #2a2826;
   --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
-  --font: 'Pixelify Sans', ui-monospace, monospace;
+  --font: 'Tiny5', 'Pixelify Sans', ui-monospace, monospace;
   --px: 2px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -338,3 +338,49 @@ h1, h2, h3 { margin: 0; font-weight: 700; }
 .field-in:focus { outline: none; border-color: var(--gold); }
 .err { color: #ff9a8a; }
 .sheet { background: rgba(4,2,8,0.94); }
+
+/* overlays never swallow taps */
+.banner, .foeact, .ring, .float { pointer-events: none; }
+.reward .rdesc { display: block; font-size: 12px; color: var(--dim); margin-top: 2px; line-height: 1.25; }
+
+/* ---------- battle stage: hero left, enemies right, standing on the ground line ---------- */
+.field .stage { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
+.field { --feet: 28%; }
+.hero { left: 4%; bottom: var(--feet); z-index: 2; }
+.hero .bars, .foe .bars { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); }
+.hero .statuses, .foe .statuses { position: absolute; top: calc(100% + 24px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 140px; justify-content: center; }
+.foes { top: auto; bottom: var(--feet); left: 36%; right: 1%; height: auto; justify-content: space-evenly; padding: 0; z-index: 2; }
+.thralls { left: 25%; bottom: calc(var(--feet) - 26px); z-index: 3; gap: 0; }
+.thrall { margin-right: -10px; }
+.mech { top: 8px; right: 8px; bottom: auto; z-index: 4; }
+.hero .spr, .foe .spr { display: block; }
+/* effects layer + hero action motions */
+.fxlayer { position: absolute; left: 0; top: 0; z-index: 30; pointer-events: none; image-rendering: pixelated; }
+.spr.act-dash { animation: heroDash .34s cubic-bezier(.3,.7,.4,1); }
+.spr.act-cast { animation: heroCast .36s ease-out; }
+.spr.act-rise { animation: heroRise .42s ease-out; }
+.spr.act-brace { animation: heroBrace .3s ease-out; }
+.spr.act-hop { animation: heroHop .3s ease-out; }
+@keyframes heroDash { 0% { transform: none; } 18% { transform: translateX(-6px) scaleX(.94); } 45% { transform: translateX(34px) skewX(-8deg); filter: brightness(1.4); } 100% { transform: none; } }
+@keyframes heroCast { 30% { transform: translateY(-5px) scale(1.04); filter: brightness(1.5) drop-shadow(0 0 4px #fff8); } 100% { transform: none; } }
+@keyframes heroRise { 40% { transform: translateY(-10px) scale(1.06); filter: brightness(1.6) drop-shadow(0 0 6px #fff9); } 100% { transform: none; } }
+@keyframes heroBrace { 40% { transform: translateX(-4px) scaleY(.94) scaleX(1.04); filter: brightness(1.2); } 100% { transform: none; } }
+@keyframes heroHop { 40% { transform: translateY(-8px); } 100% { transform: none; } }
+
+/* ---------- room scenes ---------- */
+.scenewrap { width: 100%; max-width: 480px; margin: 0 auto 8px; border: 2px solid #2a2236; box-shadow: 0 0 0 2px #06040a, 0 6px 18px #0008; background: #000; line-height: 0; }
+.scenewrap canvas.scene { width: 100% !important; height: auto !important; image-rendering: pixelated; display: block; }
+.eventbox .scenewrap { margin-bottom: 10px; }
+/* shop: cards laid out on a velvet cloth, items on a wooden shelf */
+.cloth { position: relative; padding: 14px 8px 10px; margin: 6px 0 14px; border-radius: 3px;
+  background: repeating-linear-gradient(45deg, #2a1230 0 2px, #2f1536 2px 4px); box-shadow: inset 0 0 0 2px #4a2450, inset 0 0 0 4px #1a0a1e, inset 0 0 24px #000a, 0 4px 0 #120612; }
+.cloth::before { content: ''; position: absolute; inset: 5px; border: 1px dashed #b0802455; pointer-events: none; }
+.cloth .shopgrid { position: relative; }
+.shelf { position: relative; padding: 10px 6px 18px; margin-bottom: 10px;
+  background: linear-gradient(#24160f, #1d120c); box-shadow: inset 0 0 0 2px #3b261b, 0 4px 0 #0d0805; }
+.shelf::after { content: ''; position: absolute; left: -4px; right: -4px; bottom: 0; height: 10px; background: linear-gradient(#a46d42, #74482b 40%, #4a2e1d); box-shadow: 0 3px 0 #1d130f; }
+.shelf .shoprow { position: relative; z-index: 1; }
+.shelf .ibox { background: #1a120ecc; }
+/* enemies wind up, then strike toward the hero on the left */
+@keyframes lungeL { 0% { transform: none; } 25% { transform: translateX(8px) scaleX(.95); } 50% { transform: translateX(-30px) skewX(6deg); filter: brightness(1.35); } 100% { transform: none; } }
+.lunge-l { animation: lungeL .34s cubic-bezier(.3,.7,.4,1); }

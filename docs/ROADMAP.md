@@ -26,20 +26,31 @@ Status legend: ✅ done & tested · 🟡 built, needs more testing/tuning · ⬜
 - ✅ All non-combat screens, inspect sheets for enemies/relics/equipment/draughts, settings, compendium
 - ✅ Character mechanic UIs (thralls, dice + reroll, flip, glyph track) checked at 375×812
 - ✅ PWA manifest, service worker, icons
-- 🟡 Card art and event art are motif-based (see ART.md); polish passes still to do
+- 🟡 Card art is motif-based (see ART.md); polish passes still to do
+- ✅ v0.7.0 battle stage: hero left, enemies right, all standing on one ground line over per-act scenery (js/art/stage.js)
+- ✅ v0.7.0 card animations: each card picks a hero motion (dash/cast/brace/rise/hop) and an effect (slash, bolt, vines, smash, fire, blood, gust, rune, shield, heal, aura) from its type, motif and text (js/ui/fx.js); a card can override with `anim`
+- ✅ v0.7.0 scene art: merchant + cloth/shelf shop layout, reward spoils, one vignette per event (js/art/scenes.js)
+- ✅ v0.7.0 sprite detail pass for every hero and enemy (material texture, rim light, foot shading); Hollow Stag and Sporemother hand-redrawn
+- ⬜ Hand-redraw the remaining enemies at the Hollow Stag's level of detail
+- ✅ v0.7.0 taps: taps during animations are queued, not dropped; tap a selected card again to play it; overlays never swallow taps
+- ✅ v0.7.0 keyword boxes list every status a card mentions (bracketed or not) in combat, rewards, shop and deck
+- ✅ v0.7.0 digits use the Tiny5 font so 5 and S no longer look alike
 - ⬜ Test on a real iPhone (install via Safari → Share → Add to Home Screen)
 
 ## Cloud backup (v0.6.0)
 - ✅ Optional sign-in (same Supabase account as Tally / Pocket Meadow) backs up long-term progress only
 - ✅ Sync = pull → merge (flags OR, Vigils/Bond/stats max, discoveries and history joined) → upload; no conflicts possible
 - ✅ `tests/cloud.html`: 26 checks against a fake Supabase
-- ⬜ Needs the `gloam_progress` table: run `supabase/schema.sql` once in the Supabase SQL editor
+- ✅ `gloam_progress` table created (supabase/schema.sql)
 - Known: if two devices play offline at the same time, counters keep the higher value rather than the sum
 
 ## Stage 6 — Testing & balance
 - ✅ Headless sim: 15 god-mode runs (3 per character) reach victory with no errors
 - ✅ UI bot drove a full run through the real UI to the final boss; win and unlock flow verified
-- ⬜ Balance: the random sim bot dies in Act I at normal HP, so it can't measure balance; needs a smarter bot and real play
+- ✅ Smart sim bot (tests/sim.js): beam search over each turn's play sequences, each line judged after the enemy turn runs on a cloned battle. `sim.balance(n)` prints loss rate per act and fight type.
+- ✅ First balance pass (v0.7.0): Act I bosses were a wall (86% of boss fights lost). Hollow Stag 214→160 HP with softer Might/attacks, Sporemother 196→150 HP, Sporelings 9–11 HP. Hexwife: Hex Whisper 4 Hex (6 upgraded), Reap 4/Hex (5 upgraded).
+  - After (80 bot runs): A1 normal 1% lost, A1 elite 15%, A1 boss 23%, A2 boss 30%, A3 boss 40%; about 2/3 of runs clear Act I.
+- ⬜ Next balance pass: Bellmonk is strongest (never dies in Act I), Diviner weakest; Antlered Thing and the triple Chorister pull are the top non-boss killers
 - Known: closing the app during a mid-card choice reverts to the save from before that card was played
 
 ## iPhone PWA limitations (known)

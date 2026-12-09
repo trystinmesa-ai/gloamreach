@@ -94,20 +94,20 @@ R.add('foe', [
     next: rand([['whip', 3], ['coil', 1]]) },
 
   // ---------- bosses ----------
-  { id: 'sporemother', name: 'The Sporemother', tier: 'boss', hp: 196, art: 'sporemother', size: 'xl',
+  { id: 'sporemother', name: 'The Sporemother', tier: 'boss', hp: 150, art: 'sporemother', size: 'xl',
     lore: 'Every mushroom in the Mirewood is one of her children. She would like you to be one too.',
     moves: {
       brood: { name: 'Brood', tags: ['summon'], fx(g) { const n = g.foes.filter((x) => x.id === 'sporeling').length; for (let i = n; i < 2; i++) g.spawn('sporeling', { minion: true, at: 0 }); } },
-      choke: { name: 'Choking Veil', atk: 10, tags: ['debuff'], fx(g) { g.apply(null, g.p, 'feeble', 2); } },
-      rain: { name: 'Spore Rain', atk: 4, hits: 4, tags: ['debuff'], fx(g) { g.addCard('spore', 'draw'); g.addCard('spore', 'draw'); } },
-      bloom: { name: 'Bloom', blk: 14, tags: ['buff'], fx(g) { for (const x of g.foes) g.apply(null, x, 'might', 2); } },
+      choke: { name: 'Choking Veil', atk: 9, tags: ['debuff'], fx(g) { g.apply(null, g.p, 'feeble', 2); } },
+      rain: { name: 'Spore Rain', atk: 3, hits: 4, tags: ['debuff'], fx(g) { g.addCard('spore', 'draw'); } },
+      bloom: { name: 'Bloom', blk: 10, tags: ['buff'], fx(g) { for (const x of g.foes) g.apply(null, x, 'might', 1); } },
     },
     next: cycle('brood', 'choke', 'rain', 'bloom') },
-  { id: 'sporeling', name: 'Sporeling', hp: [12, 14], art: 'sporeling', size: 's',
-    moves: { bump: { name: 'Bump', atk: 4 }, swell: { name: 'Swell', tags: ['buff'], fx(g, f) { g.apply(null, f, 'might', 2); } } },
+  { id: 'sporeling', name: 'Sporeling', hp: [9, 11], art: 'sporeling', size: 's',
+    moves: { bump: { name: 'Bump', atk: 3 }, swell: { name: 'Swell', tags: ['buff'], fx(g, f) { g.apply(null, f, 'might', 2); } } },
     hooks: { selfDied(g) { g.addCard('spore', 'disc'); } },
     next: rand([['bump', 3], ['swell', 1]]) },
-  { id: 'hollow_stag', name: 'The Hollow Stag', tier: 'boss', hp: 214, art: 'stag', size: 'xl',
+  { id: 'hollow_stag', name: 'The Hollow Stag', tier: 'boss', hp: 160, art: 'stag', size: 'xl',
     lore: 'The Sun-King\'s hunting hart, hollowed out by three hundred years of dusk. Its antlers hold the last light it ever saw.',
     init(g, f) { f.mem.phase = 1; },
     hooks: {
@@ -117,16 +117,16 @@ R.add('foe', [
         f.mem.phase = 2; f.mem.i = 0;
         g.fx('text', { uid: f.uid, msg: 'Antlers shatter!', col: 'gold' });
         f.block = 0; f.move = 'frenzy_rake';
-        g.apply(null, f, 'might', 2);
+        g.apply(null, f, 'might', 1);
       },
     },
     moves: {
-      crown: { name: 'Crown of Light', blk: 18, tags: ['buff'], fx(g, f) { g.apply(null, f, 'might', 2); } },
-      trample: { name: 'Trample', atk: 20 },
-      gore: { name: 'Twin Gore', atk: 9, hits: 2 },
+      crown: { name: 'Crown of Light', blk: 12, tags: ['buff'], fx(g, f) { g.apply(null, f, 'might', 1); } },
+      trample: { name: 'Trample', atk: 17 },
+      gore: { name: 'Twin Gore', atk: 7, hits: 2 },
       bellow: { name: 'Hollow Bellow', tags: ['debuff'], fx(g) { g.apply(null, g.p, 'exposed', 2); g.apply(null, g.p, 'feeble', 2); } },
-      frenzy_rake: { name: 'Frenzied Rake', atk: 5, hits: 4 },
-      frenzy_leap: { name: 'Leap', atk: 16, tags: ['debuff'], fx(g) { g.apply(null, g.p, 'dread', 1); } },
+      frenzy_rake: { name: 'Frenzied Rake', atk: 4, hits: 3 },
+      frenzy_leap: { name: 'Leap', atk: 13, tags: ['debuff'], fx(g) { g.apply(null, g.p, 'dread', 1); } },
     },
     next: (g, f, r) => (f.mem.phase === 2 ? cycle('frenzy_rake', 'frenzy_leap', 'frenzy_rake', 'bellow')(g, f, r) : cycle('crown', 'trample', 'gore', 'bellow', 'trample')(g, f, r)) },
 ]);

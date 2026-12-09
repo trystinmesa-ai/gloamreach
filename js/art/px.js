@@ -112,6 +112,10 @@ export class Spr {
     const out = new Uint8ClampedArray(w * h * 4);
     const outline = opt.outline !== false;
     const L = new Int8Array(w * h);
+    const rim = new Uint8Array(w * h);
+    let top = h, bottom = 0;
+    if (opt.detail) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (m[y * w + x]) { if (y < top) top = y; if (y > bottom) bottom = y; }
+    const rimRgb = opt.rim ? hexToRgb(opt.rim) : null;
     const empty = (x, y) => !this.in(x, y) || m[this.idx(x, y)] === 0;
     const other = (x, y, mat) => empty(x, y) || m[this.idx(x, y)] !== mat;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -130,11 +134,26 @@ export class Spr {
       // occlusion under overlapping different materials
       if (!empty(x, y - 1) && m[this.idx(x, y - 1)] !== mat && !empty(x, y - 2) && m[this.idx(x, y - 2)] !== mat) lv -= 1;
       L[i] = Math.max(0, Math.min(4, lv + l[i]));
+      if (opt.detail) {
+        // material texture: clumpy value noise on interior pixels so large flat areas read as fur/stone/cloth
+        const inner = !other(x - 1, y, mat) && !other(x + 1, y, mat) && !other(x, y - 1, mat) && !other(x, y + 1, mat);
+        if (inner) {
+          const n = cellNoise(x >> 1, y >> 1, mat) * 0.6 + cellNoise(x, y, mat + 7) * 0.4;
+          if (n < 0.16) L[i] = Math.max(0, L[i] - 1); else if (n > 0.93) L[i] = Math.min(4, L[i] + 1);
+        }
+        // ambient occlusion toward the feet
+        if (y > bottom - (bottom - top) * 0.18 && ((x + y) & 1)) L[i] = Math.max(0, L[i] - 1);
+        // rim light on the edge that faces the other fighter
+        if (opt.rim && empty(x + opt.rimSide, y) && !empty(x - opt.rimSide, y)) rim[i] = 1;
+      }
     }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, mat = m[i];
       let c = null;
-      if (mat) c = RGB[mat - 1][Math.max(0, Math.min(4, L[i]))];
+      if (mat) {
+        c = RGB[mat - 1][Math.max(0, Math.min(4, L[i]))];
+        if (rim[i]) c = [Math.round(c[0] * 0.45 + rimRgb[0] * 0.55), Math.round(c[1] * 0.45 + rimRgb[1] * 0.55), Math.round(c[2] * 0.45 + rimRgb[2] * 0.55)];
+      }
       else if (outline) {
         // selective outline: darkest step of a neighbouring material
         let nm = 0;
@@ -149,6 +168,7 @@ export class Spr {
     return cv;
   }
 }
+function cellNoise(x, y, k) { let t = Math.imul(x * 374761393 + y * 668265263 + k * 2147483647, 1274126177); t ^= t >>> 13; t = Math.imul(t, 1274126177); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; }
 function darker(c) { return [Math.round(c[0] * 0.6), Math.round(c[1] * 0.55), Math.round(c[2] * 0.7)]; }
 
 /** Simple deterministic hash RNG for art variation. */

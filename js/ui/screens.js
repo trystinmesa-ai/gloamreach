@@ -10,6 +10,7 @@ import { richText } from '../engine/text.js';
 import { heroFrames, foeFrames } from '../art/sprites.js';
 import { itemIcon, nodeIcon, uiIcon, cardArt } from '../art/icons.js';
 import { hrand } from '../art/px.js';
+import { merchantFrames, spoilsScene, eventScene } from '../art/scenes.js';
 import { ACTS, VIGILS, OMENS } from '../content/acts.js';
 import { CHAR_ORDER, charUnlocked, maxVigil, omensUnlocked, bondTier, getMeta, BOND_XP } from '../core/meta.js';
 
@@ -176,14 +177,14 @@ export function renderReward(root, go) {
   const s = G.run.screen;
   const list = h('div', { class: 'rewards' });
   s.items.forEach((it, i) => {
-    let icon, label, sub = '';
+    let icon, label, sub = '', desc = '';
     if (it.t === 'gold') { icon = uiIcon('coin', 'glowY', 16); label = `${it.n} gold`; }
     else if (it.t === 'cards') { icon = uiIcon('book', 'glowB', 16); label = 'Add a card to your deck'; }
-    else if (it.t === 'relic') { const d = R.relic(it.id); icon = itemIcon('relic', it.id, d.art, d.char); label = d.name; sub = 'Relic'; }
-    else if (it.t === 'equip') { const d = R.equip(it.id); icon = itemIcon('equip', it.id, d.art); label = d.name; const cur = G.run.equip[d.slot]; sub = `${d.slot}${cur ? ` · replaces ${R.equip(cur.id).name}` : ''}`; }
-    else if (it.t === 'draught') { const d = R.draught(it.id); icon = itemIcon('draught', it.id, d.art, d.char); label = d.name; sub = Run.canTakeDraught() ? 'Draught' : 'Draught · slots full'; }
+    else if (it.t === 'relic') { const d = R.relic(it.id); icon = itemIcon('relic', it.id, d.art, d.char); label = d.name; sub = 'Relic'; desc = d.text; }
+    else if (it.t === 'equip') { const d = R.equip(it.id); icon = itemIcon('equip', it.id, d.art); label = d.name; const cur = G.run.equip[d.slot]; sub = `${d.slot}${cur ? ` · replaces ${R.equip(cur.id).name}` : ''}`; desc = `${d.text} Active: ${d.activeText}`; }
+    else if (it.t === 'draught') { const d = R.draught(it.id); icon = itemIcon('draught', it.id, d.art, d.char); label = d.name; sub = Run.canTakeDraught() ? 'Draught' : 'Draught · slots full'; desc = d.text; }
     else if (it.t === 'bossRelic') { icon = uiIcon('crown', 'glowY', 16); label = 'Choose a boss relic'; }
-    const el = h('button', { class: 'reward' + (it.taken ? ' taken' : '') }, pix(icon, 2), h('div', null, label, sub ? h('small', null, sub) : null));
+    const el = h('button', { class: 'reward' + (it.taken ? ' taken' : '') }, pix(icon, 2), h('div', null, label, sub ? h('small', null, sub) : null, desc ? h('span', { class: 'rdesc', html: richText(desc) }) : null));
     el.addEventListener('click', () => onReward(i, go));
     list.append(el);
   });
@@ -193,7 +194,8 @@ export function renderReward(root, go) {
     if (gi >= 0) Run.claim(gi);
     Run.leaveReward(); go();
   } }, s.kind === 'boss' ? 'Onward' : 'Continue');
-  root.append(screen('rewardscreen', ...chrome(), h('div', { class: 'page scroll' }, h('h2', null, title), list), h('div', { class: 'bottombar' }, leave)));
+  const scene = pix(spoilsScene(s.kind, G.run.act), 3, 'scene');
+  root.append(screen('rewardscreen', ...chrome(), h('div', { class: 'page scroll' }, h('div', { class: 'scenewrap' }, scene), h('h2', null, title), list), h('div', { class: 'bottombar' }, leave)));
 }
 function onReward(i, go) {
   const s = G.run.screen, it = s.items[i];
@@ -207,8 +209,8 @@ function onReward(i, go) {
     return;
   }
   if (it.t === 'relic' || it.t === 'equip' || it.t === 'draught') {
-    const kind = it.t;
-    sheet(kind === 'relic' ? 'Relic' : kind === 'equip' ? 'Equipment' : 'Draught', itemInfo(kind, it.id), { footer: [h('button', { class: 'btn ghost', onclick: () => closeModal() }, 'Not yet'), h('button', { class: 'btn gold', onclick: () => { closeModal(); Run.claim(i); go(); } }, 'Take')] });
+    const name = it.t === 'relic' ? R.relic(it.id).name : it.t === 'equip' ? R.equip(it.id).name : R.draught(it.id).name;
+    Run.claim(i); toast(`Took ${name}`); go();
     return;
   }
   Run.claim(i);
@@ -222,7 +224,8 @@ function cardChoice(cards, onPick, title, opts = {}) {
   cards.forEach((c, k) => {
     const el = cardEl(c, {});
     el.addEventListener('click', () => {
-      chosen = chosen === k ? -1 : k;
+      if (chosen === k) { closeModal(); onPick(k); return; }
+      chosen = k;
       [...grid.children].forEach((x, j) => x.classList.toggle('chosen', j === chosen));
       take.classList.toggle('off', chosen < 0);
       kws.innerHTML = '';
@@ -231,7 +234,7 @@ function cardChoice(cards, onPick, title, opts = {}) {
     grid.append(el);
   });
   take.addEventListener('click', () => { if (chosen < 0) return; closeModal(); onPick(chosen); });
-  sheet(title, h('div', null, h('p', { class: 'dim center' }, 'Tap a card to select it. Tap Deck at the top to review your cards.'), grid, kws), {
+  sheet(title, h('div', null, h('p', { class: 'dim center' }, 'Tap a card to read it, tap it again (or Take) to add it.'), grid, kws), {
     footer: [h('button', { class: 'btn ghost', onclick: () => { closeModal(); if (opts.onSkip) opts.onSkip(); } }, opts.skipLabel || 'Skip'), take],
     right: h('button', { class: 'btn small', onclick: () => showDeck() }, 'Deck'), noClose: true,
   });
@@ -280,8 +283,8 @@ export function renderShop(root, go) {
   rem.addEventListener('click', () => { if (!st.remove.used) tryBuy('remove'); });
   items.append(h('div', { class: 'shopitem' + (st.remove.used ? ' sold' : '') }, rem));
   root.append(screen('shop', ...chrome(),
-    h('div', { class: 'page scroll' }, h('h2', null, 'The Ossuary Market'), h('p', { class: 'lore' }, 'A merchant made of moths and coins. "Everything is for sale. Especially you."'),
-      h('div', { class: 'section-title' }, 'Cards'), cards, h('div', { class: 'section-title' }, 'Relics · Equipment · Draughts · Services'), items),
+    h('div', { class: 'page scroll' }, h('div', { class: 'scenewrap' }, animSprite(merchantFrames(G.run.act), 3, 'scene', { fps: 4 })), h('h2', null, 'The Ossuary Market'), h('p', { class: 'lore' }, 'A merchant made of moths and coins. "Everything is for sale. Especially you."'),
+      h('div', { class: 'cloth' }, cards), h('div', { class: 'shelf' }, items)),
     h('div', { class: 'bottombar' }, h('button', { class: 'btn gold', onclick: () => { Run.leaveShop(); go(); } }, 'Leave'))));
 }
 
@@ -341,8 +344,7 @@ export function renderEvent(root, go) {
   const r = G.run, s = r.screen;
   const ev = R.event(s.id);
   const page = ev.pages[s.page];
-  const art = document.createElement('canvas'); art.width = 48; art.height = 30; art.className = 'art';
-  art.getContext('2d').drawImage(cardArt('ev:' + ev.id, ev.art, ev.shrine ? r.char : null, 'skill'), 0, 0);
+  const art = h('div', { class: 'scenewrap' }, pix(eventScene(ev.id, ev.art, r.act), 3, 'scene'));
   const choices = h('div', { class: 'choices' });
   page.choices.forEach((ch, i) => {
     const ok = !ch.cond || ch.cond(r, Run.eventApi());

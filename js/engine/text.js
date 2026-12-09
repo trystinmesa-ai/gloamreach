@@ -77,17 +77,34 @@ export function cardText(c, g = null, tgt = null) {
 }
 
 /** Glossary entries relevant to a card. */
+let STATUS_WORDS = null;
+function statusWords() {
+  if (STATUS_WORDS) return STATUS_WORDS;
+  STATUS_WORDS = new Map();
+  for (const d of R.all('status')) {
+    if (!d.name || GLOSSARY[d.name]) continue;
+    let v = d.lore || (typeof d.desc === 'function' ? d.desc('X') : d.desc) || '';
+    v = String(v).replace(/^X /, '');
+    if (v) STATUS_WORDS.set(d.name, v);
+  }
+  return STATUS_WORDS;
+}
+const esc = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Keyword/status explanations for a card: flags + every glossary term or status name in its rendered text. */
 export function keywordsOf(c) {
   const d = cardDef(c);
-  let t = (c.up && d.upText) || d.text || '';
-  if (typeof t === 'function') t = t(cardVals(c), null, c);
-  const keys = new Set();
-  for (const f of FLAG_ORDER) if (d[f]) keys.add(cap(f));
-  if (d.exhaust) keys.add('Exhaust');
-  for (const m of t.matchAll(/\[([A-Za-z ]+?)\]/g)) keys.add(m[1]);
-  if (d.glyph) { keys.add('Glyph'); }
-  if (d.faces) keys.add('Flip');
-  return [...keys].filter((k) => GLOSSARY[k]).map((k) => ({ k, v: GLOSSARY[k] }));
+  let t = '';
+  try { t = cardText(c).replace(/<[^>]+>/g, ' '); } catch { t = String((c.up && d.upText) || d.text || ''); }
+  const keys = [];
+  const add = (k) => { if (!keys.includes(k)) keys.push(k); };
+  for (const f of FLAG_ORDER) if (d[f]) add(cap(f));
+  if (d.exhaust) add('Exhaust');
+  for (const m of t.matchAll(/\[([A-Za-z ]+?)\]/g)) add(m[1]);
+  if (d.glyph) add('Glyph');
+  if (d.faces) add('Flip');
+  const sw = statusWords();
+  for (const k of [...Object.keys(GLOSSARY), ...sw.keys()]) if (new RegExp(`\\b${esc(k)}\\b`).test(t)) add(k);
+  return keys.filter((k) => GLOSSARY[k] || sw.has(k)).map((k) => ({ k, v: GLOSSARY[k] || sw.get(k) }));
 }
 
 export function glossaryHtml(text) {

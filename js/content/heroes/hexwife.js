@@ -63,10 +63,10 @@ R.add('card', [
     v: { blk: 5 }, up: { blk: 8 }, text: 'Gain {blk} Block.',
     play(g, c, t, V) { g.block(g.p, V.blk, { card: c }); } }),
   C({ id: 'hex_whisper', name: 'Hex Whisper', type: 'skill', rarity: 'starter', cost: 1, target: 'enemy', art: 'whisper',
-    v: { hex: 3 }, up: { hex: 5 }, text: 'Apply {hex} [Hex].',
+    v: { hex: 4 }, up: { hex: 6 }, text: 'Apply {hex} [Hex].',
     play(g, c, t, V) { g.apply(g.p, t, 'hex', V.hex); } }),
   C({ id: 'reap', name: 'Reap', type: 'attack', rarity: 'starter', cost: 1, target: 'enemy', art: 'scythe',
-    v: { per: 3 }, up: { per: 4 }, text: '[Consume] all [Hex] on the target. Deal {per} damage per Hex.',
+    v: { per: 4 }, up: { per: 5 }, text: '[Consume] all [Hex] on the target. Deal {per} damage per Hex.',
     play(g, c, t, V) { const n = g.consume(t, 'hex', Infinity, { card: c }); g.attack(g.p, t, n * V.per, { card: c }); } }),
   // ----- common -----
   C({ id: 'nettle', name: 'Nettle Sting', type: 'attack', rarity: 'common', cost: 0, target: 'enemy', art: 'nettle',

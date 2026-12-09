@@ -180,9 +180,83 @@ const FOES = {
   mire_knight(S, f) { const b = f % 2; shadow(S, 29, 56, 17); S.poly([18, 56, 40, 56, 38, 22 - b, 20, 22 - b], 'iron'); S.rect(18, 36, 22, 3, 'rust'); S.oval(29, 14 - b, 8, 9, 'iron'); S.rect(22, 13 - b, 10, 2, 'ink', 0); if (f !== 2) S.rect(23, 13 - b, 8, 1, 'glowB', 2); S.line(29, 4 - b, 29, 1 - b, 'rust', undefined, 2); S.poly([6, 22, 18, 22, 18, 44, 12, 50, 6, 44], 'iron'); S.line(12, 25, 12, 45, 'brass'); S.line(8, 33, 16, 33, 'brass'); for (let i = 0; i < 6; i++) S.px(20 + i * 3, 30 + (i % 2) * 8, 'moss', 3); S.line(42, 18, 46, 52, 'iron', undefined, 2); },
   willow_wight(S, f) { const s = f % 2 ? 1 : 0; shadow(S, 29, 56, 16); S.poly([22, 56, 36, 56, 33, 18, 25, 18], 'bark'); S.oval(29, 14, 15, 9, 'leaf'); for (let i = 0; i < 14; i++) { const x = 15 + i * 2.1; S.line(x, 16, x - 1 + s, 32 + ((i * 7) % 12), 'leaf'); } S.oval(29, 26, 5, 6, 'pale', 1); eyes(S, 26, 25, 'glowB', 5, f); S.line(27, 27, 26, 33, 'glowB', 2); S.line(32, 27, 33, 33, 'glowB', 2); },
   whipling(S, f) { const s = f % 2; shadow(S, 17, 32, 8); S.line(17, 32, 17 - s, 12, 'bark', undefined, 3); S.line(17 - s, 12, 8, 6 + s * 2, 'leaf', undefined, 2); S.line(17 - s, 16, 26, 10 - s, 'leaf'); S.px(15 - s, 16, 'glowY', 3); S.px(18 - s, 16, 'glowY', 3); },
-  sporemother(S, f) { const b = f % 2; shadow(S, 42, 82, 30); S.oval(42, 30 - b, 36, 18, 'fungus'); S.oval(42, 36 - b, 30, 6, 'fungus', 1); for (let i = 0; i < 16; i++) S.line(16 + i * 3.5, 36 - b, 16 + i * 3.5, 41 - b, 'fungus', 0); const r = hrand('spm'); for (let i = 0; i < 14; i++) S.circ(12 + r() * 60, 18 + r() * 12 - b, 2 + r() * 1.5, 'bone', 4); S.poly([30, 82, 54, 82, 50, 40, 34, 40], 'pale'); S.oval(42, 55, 9, 10, 'pale', 3); eyes(S, 37, 52, 'glowP', 8, f, 2); S.rect(38, 60, 8, 2, 'ink', 0); for (let i = 0; i < 4; i++) S.limb(34 - i * 2, 48 + i * 6, 14 - i * 3, 56 + i * 5, 2, 1, 'pale'); for (let i = 0; i < 6; i++) S.px(10 + i * 12, 70 + (i % 2) * 4 + b, 'glowP', 3); },
+  sporemother(S, f) {
+    // a fungal matriarch: vast spotted cap with ribbed gills, pale veiled body, many thin arms, spores drifting
+    const b = f % 2, r = hrand('spm2');
+    shadow(S, 42, 82, 32);
+    // root-skirt spreading over the ground
+    for (let i = 0; i < 12; i++) { const x = 24 + i * 3.4; S.line(x, 76, x + (i - 6) * 1.6, 82, 'bone', 1); }
+    // body: tall pale stalk with a lace veil (ring) hanging from under the cap
+    S.poly([31, 82, 53, 82, 49, 40, 35, 40], 'pale');
+    for (let y = 46; y < 80; y += 4) S.line(35 - (y - 46) * 0.12, y, 49 + (y - 46) * 0.12, y + 1, 'pale', 1);
+    S.poly([24, 40 - b, 60, 40 - b, 56, 52 - b, 28, 52 - b], 'bone', 3);
+    for (let x = 26; x < 58; x += 3) { S.line(x, 52 - b, x + 1, 56 - b + ((x * 7) % 3), 'bone', 2); S.px(x + 1, 48 - b, 'bone', 1); }
+    // face: hollow eyes and a slit mouth with dripping spores
+    S.oval(42, 60, 8, 8, 'pale', 3);
+    S.oval(38, 58, 2.5, 3, 'ink', 0); S.oval(46, 58, 2.5, 3, 'ink', 0);
+    S.px(38, 58, 'glowP', 3 + (f === 2 ? -1 : 0)); S.px(46, 58, 'glowP', 3 + (f === 2 ? -1 : 0));
+    S.line(39, 64, 45, 64, 'ink', 0); S.px(41, 65 + b, 'glowP', 2); S.px(44, 66 + b, 'glowP', 2);
+    // thin arms, two per side, long fingers cradling sporelings
+    for (let i = 0; i < 2; i++) {
+      const y = 50 + i * 9;
+      S.limb(34, y, 18 - i * 4, y + 6 - b, 2, 1.5, 'pale'); S.limb(18 - i * 4, y + 6 - b, 14 - i * 4, y + 14, 1.5, 1, 'pale');
+      S.limb(50, y, 66 + i * 4, y + 6 + b, 2, 1.5, 'pale'); S.limb(66 + i * 4, y + 6 + b, 70 + i * 4, y + 14, 1.5, 1, 'pale');
+    }
+    S.oval(12, 72, 4, 3, 'fungus'); S.rect(11, 74, 2, 3, 'bone'); S.oval(72, 72, 4, 3, 'fungus'); S.rect(71, 74, 2, 3, 'bone');
+    // the cap: wide dome, rim, gill ribs underneath, scattered warts
+    S.oval(42, 26 - b, 38, 18, 'fungus');
+    S.oval(42, 16 - b, 26, 8, 'fungus', 3);
+    S.oval(42, 38 - b, 34, 5, 'fungus', 0);
+    for (let i = 0; i < 22; i++) { const x = 10 + i * 3.1; S.line(x, 36 - b, 42 + (x - 42) * 0.55, 40 - b, 'rose', 1); }
+    for (let i = 0; i < 16; i++) { const a = r() * Math.PI, d = 0.3 + r() * 0.65; const x = 42 + Math.cos(a) * 34 * d, y = 28 - b - Math.sin(a) * 15 * d; S.circ(x, y, 1.5 + r() * 1.8, 'bone', 4); S.px(x - 1, y - 1, 'white', 2); }
+    // spores drifting up (animated positions)
+    for (let i = 0; i < 9; i++) { const x = 6 + ((i * 17 + f * 5) % 72), y = 6 + ((i * 11 + f * 7) % 30); S.px(x, y, 'glowP', 2 + (i % 2)); }
+  },
   sporeling(S, f) { const b = f % 2; shadow(S, 17, 31, 8); S.oval(17, 15 - b, 10, 6, 'fungus'); S.px(13, 12 - b, 'bone', 4); S.px(21, 13 - b, 'bone', 4); S.rect(13, 19, 8, 9, 'pale'); eyes(S, 14, 22, 'glowP', 4, f); },
-  hollow_stag(S, f) { const b = f % 2; shadow(S, 44, 82, 30); S.oval(48, 50 - b, 28, 15, 'pale'); S.oval(48, 52 - b, 20, 8, 'ink', 0); for (const x of [26, 34, 58, 68]) S.limb(x, 60, x - 2, 80, 3, 2, 'pale'); S.limb(26, 46 - b, 16, 30 - b, 6, 5, 'pale'); S.oval(13, 27 - b, 8, 7, 'bone'); S.poly([4, 28 - b, 10, 32 - b, 2, 33 - b], 'bone'); S.circ(12, 26 - b, 2, 'ink', 0); if (f !== 2) S.px(12, 26 - b, 'glowY', 3); const ant = (x0, dir) => { S.line(x0, 21 - b, x0 + dir * 10, 4, 'bone', undefined, 2); S.line(x0 + dir * 4, 14, x0 + dir * 12, 12, 'bone'); S.line(x0 + dir * 7, 9, x0 + dir * 2, 1, 'bone'); S.circ(x0 + dir * 10, 4, 2, 'glowY', f % 2 ? 2 : 3); S.circ(x0 + dir * 12, 12, 1.5, 'glowY', 3); }; ant(10, -1); ant(16, 1); for (let i = 0; i < 5; i++) S.line(36 + i * 6, 38 - b, 36 + i * 6, 46 - b, 'ink', 0); },
+  hollow_stag(S, f) {
+    // a towering hollowed hart: torn pale hide over a lit ribcage, mossy mane, candle-lit antlers, facing left
+    const b = f % 2, fl = f === 1 || f === 3 ? 1 : 0, r = hrand('stag2');
+    shadow(S, 46, 82, 32);
+    // back legs (far side, darker) then front legs
+    for (const [x, lean] of [[60, 1], [70, 2]]) { S.limb(x, 58 - b, x + lean, 70, 3.5, 2.5, 'pale', 1); S.limb(x + lean, 70, x + lean - 1, 80, 2.5, 1.8, 'pale', 1); S.rect(x + lean - 3, 79, 4, 2, 'ink', 1); }
+    // body: hide with ragged lower edge
+    S.oval(50, 50 - b, 26, 14, 'pale');
+    for (let x = 28; x < 74; x += 3) S.line(x, 58 - b, x + (r() - 0.5) * 2, 62 - b + r() * 3, 'pale');
+    // hollow flank: ribs over a warm light
+    S.oval(50, 51 - b, 15, 8, 'ink', 0);
+    S.oval(50, 52 - b, 10, 5, 'glowY', 1 + fl);
+    S.oval(50, 52 - b, 5, 2.5, 'glowY', 3);
+    for (let i = 0; i < 6; i++) { const x = 38 + i * 4.6; S.line(x, 43 - b, x + 1, 59 - b, 'bone'); S.px(x, 43 - b, 'bone', 4); }
+    S.line(36, 43 - b, 64, 43 - b, 'bone'); // spine ridge
+    // mossy mane and hanging strips of hide
+    for (let i = 0; i < 18; i++) { const x = 22 + i * 1.6, y = 36 - b + Math.sin(i) * 2; S.line(x, y, x - 1, y + 6 + (i % 4), i % 3 ? 'moss' : 'leaf'); }
+    for (let i = 0; i < 5; i++) S.line(30 + i * 9, 60 - b, 31 + i * 9, 66 - b + (i % 2) * 2, 'moss');
+    // front legs, jointed with hooves
+    for (const [x, lean] of [[30, -1], [40, 0]]) { S.limb(x, 56 - b, x + lean, 69, 4, 3, 'pale'); S.limb(x + lean, 69, x + lean + 1, 80, 3, 2, 'pale'); S.px(x + lean, 69, 'bone', 4); S.rect(x + lean - 2, 79, 5, 2, 'ink', 1); }
+    // tail tuft
+    S.line(75, 44 - b, 80, 40 - b, 'pale'); S.line(80, 40 - b, 82, 43 - b, 'moss');
+    // neck and skull head
+    S.limb(30, 46 - b, 18, 30 - b, 7, 5, 'pale');
+    for (let i = 0; i < 4; i++) S.line(22 + i * 2, 36 - b - i * 3, 26 + i * 2, 38 - b - i * 3, 'pale', 1);
+    S.oval(14, 27 - b, 8, 7, 'bone');
+    S.poly([3, 28 - b, 10, 33 - b, 9, 25 - b, 2, 31 - b], 'bone'); // muzzle
+    S.px(3, 30 - b, 'ink', 0); S.px(4, 31 - b, 'ink', 1);
+    S.line(6, 33 - b, 12, 34 - b, 'bone', 1); // jaw line
+    S.circ(12, 25 - b, 2.2, 'ink', 0);
+    if (f !== 2) { S.px(12, 25 - b, 'glowY', 4); S.px(11, 25 - b, 'glowY', 2); } // blinks on frame 2
+    S.line(15, 31 - b, 18, 33 - b, 'bone', 1); // cheek crack
+    // antlers: thick tines with candle-light tips that flicker
+    const ant = (x0, dir, len) => {
+      S.line(x0, 21 - b, x0 + dir * len, 4 - b, 'bone', undefined, 2);
+      S.line(x0 + dir * 3, 15 - b, x0 + dir * 11, 13 - b, 'bone', undefined, 2);
+      S.line(x0 + dir * 6, 10 - b, x0 + dir * 1, 2 - b, 'bone');
+      S.line(x0 + dir * 8, 7 - b, x0 + dir * 14, 3 - b, 'bone');
+      for (const [tx, ty] of [[x0 + dir * len, 4 - b], [x0 + dir * 11, 13 - b], [x0 + dir * 1, 2 - b], [x0 + dir * 14, 3 - b]]) { S.px(tx, ty - 1, 'glowY', 2 + ((f + tx) % 2)); S.px(tx, ty - 2, 'glowY', 3 + fl - 1); }
+    };
+    ant(10, -1, 8); ant(18, 1, 12);
+    // drifting light motes from the ribcage
+    for (let i = 0; i < 3; i++) S.px(46 + i * 4 + f, 40 - b - ((f * 3 + i * 5) % 10), 'glowY', 3);
+  },
 
   // ---- Act II ----
   chorister(S, f) { const b = f % 2; shadow(S, 23, 44, 11); S.poly([14, 44, 32, 44, 29, 16, 17, 16], 'slate'); S.poly([16, 18, 30, 18, 28, 26, 18, 26], 'pale'); S.oval(23, 11 - b, 6, 6.5, 'water'); S.oval(21, 15 - b, 2, 2.5 + (f % 2), 'ink', 0); eyes(S, 19, 10 - b, 'glowB', 4, f); S.circ(23, 4 - b, 6, 'glowY', 1); S.circ(23, 4 - b, 4.6, null); for (let i = 0; i < 3; i++) S.px(30 + i * 3, 8 - i * 2 - b, 'glowB', 3); },
@@ -216,9 +290,9 @@ const FOES = {
 };
 FOES.gargoyle_r = (S, f) => { FOES.gargoyle_l(S, f); S.px(25, 19, 'glowV', 3); S.px(31, 19, 'glowV', 3); };
 
-export function heroFrames(id) { const [w, h] = SIZES.hero; return frames('hero:' + id, 4, (S, f) => (HEROES[id] || HEROES.hexwife)(S, f), w, h); }
+export function heroFrames(id) { const [w, h] = SIZES.hero; return frames('hero:' + id, 4, (S, f) => (HEROES[id] || HEROES.hexwife)(S, f), w, h, { detail: true, rim: '#ffd9a0', rimSide: 1 }); }
 export function foeFrames(id, size) {
   const [w, h] = sizeOf(size);
-  return frames('foe:' + id, 4, (S, f) => { const fn = FOES[id]; if (fn) fn(S, f); else { S.oval(w / 2, h / 2, w / 3, h / 3, 'ash'); eyes(S, w / 2 - 3, h / 2, 'glowR', 6, f); } }, w, h);
+  return frames('foe:' + id, 4, (S, f) => { const fn = FOES[id]; if (fn) fn(S, f); else { S.oval(w / 2, h / 2, w / 3, h / 3, 'ash'); eyes(S, w / 2 - 3, h / 2, 'glowR', 6, f); } }, w, h, { detail: true, rim: '#b8d4ff', rimSide: -1 });
 }
 export function thrallFrames(k) { const [w, h] = SIZES.thrall; return frames('thrall:' + k, 4, (S, f) => (THRALL_ART[k] || THRALL_ART.skel)(S, f), w, h); }
