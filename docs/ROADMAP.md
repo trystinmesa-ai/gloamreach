@@ -75,3 +75,10 @@ Status legend: ✅ done & tested · 🟡 built, needs more testing/tuning · ⬜
 5. **No vibration API** on iOS Safari, so no haptics.
 6. **Audio** needs a user gesture to start (not used yet).
 7. Safe areas (notch / home indicator) are handled with `env(safe-area-inset-*)` and `100dvh`.
+
+## Stage 8 — Card animations (v0.10.0)
+- ✅ Sable's Thralls stand in their own front rank; enemies and bars are never covered; taps pick the nearest enemy
+- ✅ Hits on a Thrall now play on the Thrall (they used to show "Blocked" on the hero)
+- ✅ Every card has its own animation (js/ui/cardanim.js is the table, js/ui/fx.js the effects); enemy attacks are picked from the move name
+- ✅ Checks: tests/dbg.js (`AA()` battle overlaps, `auditScreens()`, `playAll()`), tests/fx.html (effect contact sheet)
+- ⬜ Next: balance pass

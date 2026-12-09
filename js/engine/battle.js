@@ -295,9 +295,10 @@ export class Battle {
       if (b > 0) this.fx('blocked', { uid: tgt.uid, n: b, block: tgt.block });
       if (tgt.block === 0 && b > 0) this.emit('blockBroken', { who: tgt, src });
     }
-    if (tgt.kind === 'p' && rest > 0 && !opt.pierce && this.char.absorb) rest = this.char.absorb(this, rest, src, opt);
+    let absorbed = false; // something stood in front and took all of it
+    if (tgt.kind === 'p' && rest > 0 && !opt.pierce && this.char.absorb) { const was = rest; rest = this.char.absorb(this, rest, src, opt); absorbed = was > 0 && rest === 0; }
     if (rest > 0) this.loseHp(tgt, rest, { src, attack: opt.attack, card: opt.card, quiet: false });
-    else this.fx('dmg', { uid: tgt.uid, n: 0, hp: tgt.hp, block: tgt.block, attack: !!opt.attack });
+    else this.fx('dmg', { uid: tgt.uid, n: 0, hp: tgt.hp, block: tgt.block, attack: !!opt.attack, absorbed });
     if (opt.attack && src && src.uid && !this.isOver()) this.emit('attacked', { src, tgt, dmg, unblocked: rest, card: opt.card });
     return rest;
   }

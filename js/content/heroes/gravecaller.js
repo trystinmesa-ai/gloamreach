@@ -26,7 +26,7 @@ export function summon(g, k, opt = {}) {
   const hp = g.mod('thrallHp', opt.hp ?? base.hp, { k });
   const t = { k, atk, hp, max: hp, id: m.n = (m.n || 0) + 1 };
   m.thralls.push(t);
-  g.fx('summon', { k, id: t.id });
+  g.fx('summon', { k, id: t.id, t: { ...t } });
   g.emit('summoned', { thrall: t });
   return t;
 }
@@ -99,7 +99,7 @@ R.add('status', [
   { id: 'p_hymn', name: 'Deathless Hymn', kind: 'buff', icon: 'skull', power: true, desc: () => 'The first Thrall to die each turn rises again at full HP.',
     hooks: {
       turnStart(g, d, l) { if (d.who === l.owner) g.s.flags.hymn = false; },
-      thrallDied(g, d) { if (g.s.flags.hymn || d.sac) return; g.s.flags.hymn = true; const t = d.thrall; M(g).graves.pop(); const nt = { ...t, hp: t.max, id: M(g).n = (M(g).n || 0) + 1 }; M(g).thralls.push(nt); g.fx('summon', { k: nt.k, id: nt.id }); } } },
+      thrallDied(g, d) { if (g.s.flags.hymn || d.sac) return; g.s.flags.hymn = true; const t = d.thrall; M(g).graves.pop(); const nt = { ...t, hp: t.max, id: M(g).n = (M(g).n || 0) + 1 }; M(g).thralls.push(nt); g.fx('summon', { k: nt.k, id: nt.id, t: { ...nt } }); } } },
 ]);
 
 const C = (o) => ({ char: 'gravecaller', ...o });

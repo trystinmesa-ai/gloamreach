@@ -137,11 +137,11 @@ export function renderMap(root, go) {
   const W = Math.min(root.clientWidth || 380, 520);
   const ROWH = 82, PADB = 74, BOSSH = 150;
   const H = Math.max(PADB + (map.rows - 1) * ROWH + BOSSH + 170, root.clientHeight - 150);
-  const colW = (W - 48) / 7;
+  const colW = (W - 24) / 7;
   const pos = (n) => {
     const j = hrand(`${r.seed}:${r.act}:${n.r},${n.c}`);
-    const jx = map.final ? 0 : (j() - 0.5) * colW * 0.16, jy = map.final ? 0 : (j() - 0.5) * 20;
-    return { x: 24 + colW * (n.c + 0.5) + jx, y: H - PADB - n.r * ROWH + jy };
+    const jx = map.final ? 0 : (j() - 0.5) * colW * 0.1, jy = map.final ? 0 : (j() - 0.5) * 20;
+    return { x: 12 + colW * (n.c + 0.5) + jx, y: H - PADB - n.r * ROWH + jy };
   };
   const bossPos = { x: W / 2, y: H - PADB - (map.rows - 1) * ROWH - BOSSH };
   const inner = h('div', { class: 'map-inner', style: { width: W + 'px', height: H + 'px', backgroundImage: `url(${sceneUrl('map_' + A.id)})` } });

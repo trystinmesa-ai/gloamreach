@@ -196,3 +196,10 @@ export function glyph(name, cls = '') {
   el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${GLYPH[name] || GLYPH.unknown}</svg>`;
   return el;
 }
+/** Paints one of the drawn icons onto a canvas (battle effects). */
+export function drawIcon(c, name, x, y, size, rot = 0, sx = 1, sy = 1) {
+  const i = cell[name] ?? cell.star;
+  if (!atlasImg || size <= 0) return;
+  c.save(); c.translate(x, y); c.rotate(rot); c.scale(sx, sy);
+  c.drawImage(atlasImg, (i % COLS) * 160, Math.floor(i / COLS) * 160, 160, 160, -size / 2, -size / 2, size, size); c.restore();
+}
