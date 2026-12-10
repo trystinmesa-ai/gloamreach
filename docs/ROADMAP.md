@@ -121,3 +121,8 @@ Status legend: ✅ done & tested · 🟡 built, needs more testing/tuning · ⬜
 - ✅ Long relic collections fold into a drop-down; the merchant's words no longer sit under them
 - ✅ Balance: Reap 3+4/Hex → 4+2/Hex (Reap+ 4+6 → 6+3); Harvest and Grudge trimmed; Bramble's passive now gives 1 Block per Hex consumed. Bell of False Dawn trimmed. Sable's Skeletons, Ghouls and weaker attacks raised. Mutter and Thornmantle raised.
 - Lab (smart bot): 33% base (n300), 3% Vigil 7 (n120; was 9% of 200)
+
+## v0.16.0 — A picture for every card
+- ✅ All 185 card pictures redrawn, one composition per card (both faces of two-faced cards). Baked to assets/cards/ by gloam-artlab/forge (cardobj.js, cards.js, cards.html); index in `CARD_SHEETS` (js/art/atlas.js)
+- ✅ Character select spells out every rule the chosen Vigil adds
+- ✅ Omens (Glass Soul, Hoarder's Curse, Cursed Birth, Elite Hunt) removed

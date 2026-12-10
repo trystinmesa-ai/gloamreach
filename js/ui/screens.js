@@ -10,8 +10,8 @@ import { sprite, spriteSize, icon, itemIcon, nodeIcon, glyph, sceneUrl } from '.
 import { hrand, RAMPS } from '../art/px.js';
 import { FxLayer } from './fx.js';
 import { juice, cardScene } from './juice.js';
-import { ACTS, VIGILS, OMENS } from '../content/acts.js';
-import { CHAR_ORDER, charUnlocked, maxVigil, omensUnlocked, bondTier, getMeta, BOND_XP } from '../core/meta.js';
+import { ACTS, VIGILS } from '../content/acts.js';
+import { CHAR_ORDER, charUnlocked, maxVigil, bondTier, getMeta, BOND_XP } from '../core/meta.js';
 
 const screen = (cls, ...kids) => h('div', { class: 'screen ' + cls }, ...kids);
 const chrome = () => [topbar(), relicbar()];
@@ -56,7 +56,7 @@ export function renderTitle(root, go, nav) {
 }
 
 // ================= character select =================
-let selChar = null, selVigil = 0, selOmens = new Set();
+let selChar = null, selVigil = 0;
 const HOME = { hexwife: 'mirewood', bellmonk: 'cloister', gravecaller: 'crypt', twiceborn: 'crown', diviner: 'rest' };
 const UNLOCK = { gravecaller: 'Defeat an Act I boss to unlock.', twiceborn: 'Reach Act III to unlock.', diviner: 'Win a run to unlock.' };
 export function charBackdrop() { return HOME[selChar] || 'mirewood'; }
@@ -86,8 +86,9 @@ export function renderCharSel(root, go, nav) {
         h('button', { class: 'step', 'aria-label': 'Lower', onclick: () => { selVigil = Math.max(0, selVigil - 1); draw(); } }, glyph('back')),
         h('button', { class: 'v', onclick: () => sheet('Vigil', h('div', { class: 'list' }, h('p', { class: 'dim' }, 'Win to unlock the next Vigil. Each adds one rule on top of all the ones before it.'), VIGILS.map((v) => h('div', { class: 'lrow' + (v.n <= selVigil ? '' : ' locked') }, h('div', null, h('b', null, `Vigil ${v.n} · ${v.name}`), h('div', null, v.text)))))) }, selVigil ? `Vigil ${selVigil} · ${VIGILS[selVigil - 1].name}` : 'No Vigil'),
         h('button', { class: 'step', 'aria-label': 'Higher', onclick: () => { selVigil = Math.min(mv, selVigil + 1); draw(); } }, glyph('fwd'))));
+      const on = VIGILS.slice(0, selVigil).reverse();
+      if (on.length) opts.append(h('div', { class: 'vrules scroll' }, on.map((v, i) => h('div', { class: i ? '' : 'new' }, h('b', null, v.n), v.text))));
     }
-    if (omensUnlocked()) for (const o of OMENS) opts.append(h('button', { class: 'omen' + (selOmens.has(o.id) ? ' on' : ''), onclick: () => { selOmens.has(o.id) ? selOmens.delete(o.id) : selOmens.add(o.id); draw(); toast(o.text); } }, o.name));
     const art = h('div', { class: 'char-art' }, standing(selChar, Math.min(300, window.innerHeight * 0.36)));
     wrap.append(
       h('div', { class: 'char-top' }, h('button', { class: 'iconbtn', onclick: () => nav('title'), 'aria-label': 'Back' }, glyph('back')), h('div', { class: 'eyebrow' }, 'Choose your wanderer'), h('button', { class: 'iconbtn', onclick: () => loreSheet(selChar), 'aria-label': 'Story' }, glyph('book'))),
@@ -103,7 +104,7 @@ export function renderCharSel(root, go, nav) {
           h('button', { class: 'feat more', onclick: () => starterSheet(selChar) }, socket(icon('cards')), h('div', null, h('b', null, 'Starting deck'), h('span', null, `${ch.starter.length} cards. Tap to look through them.`))))),
       ...(opts.children.length ? [opts] : []),
       tabs,
-      h('div', { class: 'char-go' }, h('button', { class: 'btn gold big', onclick: () => { Run.newRun(selChar, selVigil, [...selOmens]); go(); } }, 'Begin')));
+      h('div', { class: 'char-go' }, h('button', { class: 'btn gold big', onclick: () => { Run.newRun(selChar, selVigil); go(); } }, 'Begin')));
   };
   draw();
   root.append(wrap);

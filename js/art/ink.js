@@ -1,6 +1,6 @@
 // The "Lantern-Lit Ink" art layer. Everything here is pre-drawn art in assets/, shown with plain CSS
 // (sprite strips animate with steps(), icons come from one atlas), so it stays smooth and cheap on phones.
-import { SPRITES, ICONS, SCENES, MORE_SCENES } from './atlas.js';
+import { SPRITES, ICONS, SCENES, MORE_SCENES, CARD_SHEETS } from './atlas.js';
 
 const BASE = new URL('../../assets/', import.meta.url).href;
 const PPU = 150; // art pixels per world unit, shared by every character so they all stand at one scale
@@ -12,11 +12,12 @@ export function loadImage(path) {
   return img.get(path);
 }
 let atlasImg = null;
-const sceneImg = {};
+const sceneImg = {}, cardSheet = {};
 /** Loads what every screen needs (icons + backdrops). Resolves even when offline files are missing. */
 export async function preload() {
   const jobs = [loadImage('sprites/icons.webp').then((i) => { atlasImg = i; })];
   for (const s of SCENES) jobs.push(loadImage(`scenes/${s}.webp`).then((i) => { sceneImg[s] = i; }));
+  for (const s of Object.keys(CARD_SHEETS)) jobs.push(loadImage(`cards/${s}.webp`).then((i) => { cardSheet[s] = i; }));
   await Promise.all(jobs);
 }
 /** Quietly fetches the rest afterwards so the game also works offline. */
@@ -100,28 +101,38 @@ const LOOK = {
 };
 const artCache = new Map();
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; };
-export const CW = 220, CH = 150;
+export const CW = 360, CH = 203;
+const cardCell = {};
+for (const [s, ids] of Object.entries(CARD_SHEETS)) ids.forEach((id, i) => { cardCell[id] = [s, i]; });
 
-/** A painted card picture: a lit slice of the hero's world with the card's subject in front of it. */
+/** Puts a card's picture on a CW x CH canvas. Every card has its own painting; cardArt is the stand-in if a sheet is missing. */
+export function drawCardArt(c2d, id, artName, charId, type, text, face) {
+  const at = cardCell[face ? id + '~1' : id] || cardCell[id], im = at && cardSheet[at[0]];
+  if (im) { c2d.imageSmoothingQuality = 'high'; c2d.drawImage(im, (at[1] % 4) * CW, Math.floor(at[1] / 4) * CH, CW, CH, 0, 0, CW, CH); return; }
+  const a = cardArt(id, artName, charId, type, text, face);
+  c2d.drawImage(a, 0, 13, 220, 124, 0, 0, CW, CH);
+}
+const AW = 220, AH = 150;
+/** Stand-in picture: a lit slice of the hero's world with the nearest icon in front of it. */
 export function cardArt(id, artName, charId, type, text = '', face = 0) {
   const key = id + face;
   if (artCache.has(key)) return artCache.get(key);
   const L = face === 1 ? { scene: 'cloister', glow: '#9a7aff', tint: '#2a1660' } : LOOK[type === 'curse' ? 'curse' : type === 'status' ? 'status' : charId] || LOOK.any;
-  const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
+  const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH;
   const c = cv.getContext('2d'), r = hash(id + 'x' + face);
-  c.fillStyle = '#0b0a0c'; c.fillRect(0, 0, CW, CH);
+  c.fillStyle = '#0b0a0c'; c.fillRect(0, 0, AW, AH);
   const sc = sceneImg[L.scene];
-  if (sc) { const sw = 420 + r() * 240, sh = (sw * CH) / CW, sx = r() * (sc.width - sw), sy = sc.height * (0.16 + r() * 0.3); c.globalAlpha = 0.85; c.drawImage(sc, sx, sy, sw, sh, 0, 0, CW, CH); c.globalAlpha = 1; }
-  c.globalCompositeOperation = 'color'; c.globalAlpha = 0.75; c.fillStyle = L.tint; c.fillRect(0, 0, CW, CH);
-  c.globalCompositeOperation = 'screen'; c.globalAlpha = 0.5; c.fillRect(0, 0, CW, CH);
+  if (sc) { const sw = 420 + r() * 240, sh = (sw * AH) / AW, sx = r() * (sc.width - sw), sy = sc.height * (0.16 + r() * 0.3); c.globalAlpha = 0.85; c.drawImage(sc, sx, sy, sw, sh, 0, 0, AW, AH); c.globalAlpha = 1; }
+  c.globalCompositeOperation = 'color'; c.globalAlpha = 0.75; c.fillStyle = L.tint; c.fillRect(0, 0, AW, AH);
+  c.globalCompositeOperation = 'screen'; c.globalAlpha = 0.5; c.fillRect(0, 0, AW, AH);
   // light behind the subject, with rays
-  const cx = CW / 2, cy = CH / 2 + 2;
+  const cx = AW / 2, cy = AH / 2 + 2;
   const g = c.createRadialGradient(cx, cy, 6, cx, cy, 105); g.addColorStop(0, L.glow); g.addColorStop(0.4, L.glow + '70'); g.addColorStop(1, L.glow + '00');
-  c.globalAlpha = type === 'power' ? 0.85 : 0.62; c.fillStyle = g; c.fillRect(0, 0, CW, CH);
+  c.globalAlpha = type === 'power' ? 0.85 : 0.62; c.fillStyle = g; c.fillRect(0, 0, AW, AH);
   if (type === 'power' || type === 'attack') { c.globalAlpha = 0.2; c.fillStyle = L.glow; const n = type === 'power' ? 12 : 7; for (let i = 0; i < n; i++) { const a = type === 'power' ? (i / n) * 6.283 + r() : -0.8 + (r() - 0.5) * 0.5 + (i % 2) * Math.PI; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a - 0.07) * 200, cy + Math.sin(a - 0.07) * 200); c.lineTo(cx + Math.cos(a + 0.07) * 200, cy + Math.sin(a + 0.07) * 200); c.fill(); } }
   c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   // inked vignette
-  const v = c.createRadialGradient(cx, cy, 45, cx, cy, 140); v.addColorStop(0, '#0000'); v.addColorStop(1, '#000d'); c.fillStyle = v; c.fillRect(0, 0, CW, CH);
+  const v = c.createRadialGradient(cx, cy, 45, cx, cy, 140); v.addColorStop(0, '#0000'); v.addColorStop(1, '#000d'); c.fillStyle = v; c.fillRect(0, 0, AW, AH);
   const m = inkMotif(artName || id), many = /ALL|all enemies|random|times/i.test(text);
   const put = (x, y, size, rot, flip, alpha = 1) => {
     if (!atlasImg) return; const i = cell[m];
@@ -135,7 +146,7 @@ export function cardArt(id, artName, charId, type, text = '', face = 0) {
   else put(cx, cy, 138 + r() * 12, tilt * 0.6, flip);
   // motes
   c.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 16; i++) { const x = r() * CW, y = r() * CH, s = 0.6 + r() * 1.9; c.globalAlpha = 0.25 + r() * 0.6; c.fillStyle = L.glow; c.beginPath(); c.arc(x, y, s, 0, 7); c.fill(); }
+  for (let i = 0; i < 16; i++) { const x = r() * AW, y = r() * AH, s = 0.6 + r() * 1.9; c.globalAlpha = 0.25 + r() * 0.6; c.fillStyle = L.glow; c.beginPath(); c.arc(x, y, s, 0, 7); c.fill(); }
   c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   if (atlasImg) artCache.set(key, cv);
   return cv;

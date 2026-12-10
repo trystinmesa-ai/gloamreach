@@ -2,7 +2,7 @@
 import { h } from './dom.js';
 import { cardDef, baseCost, R } from '../engine/registry.js';
 import { cardText, keywordsOf } from '../engine/text.js';
-import { cardArt, CW, CH } from '../art/ink.js';
+import { drawCardArt, CW, CH } from '../art/ink.js';
 
 const TYPE_NAME = { attack: 'Attack', skill: 'Skill', power: 'Power', curse: 'Curse', status: 'Status' };
 export const RARITY = { starter: 'Starter', common: 'Common', uncommon: 'Uncommon', rare: 'Rare' };
@@ -23,9 +23,8 @@ export function cardEl(c, opts = {}) {
   if (base.faces) el.append(h('div', { class: 'face ' + ((c.f || 0) ? 'shade' : 'light') }, (c.f || 0) ? '☾' : '☀'));
   const name = d.name + (c.up ? '+' : ''), text = cardText(c, g, opts.tgt), plain = text.replace(/<[^>]+>/g, '');
   el.append(h('div', { class: 'name' }, name));
-  const art = cardArt(c.id, base.art, base.char, d.type, plain, base.faces ? (c.f || 0) : 0);
   const ac = document.createElement('canvas'); ac.width = CW; ac.height = CH;
-  ac.getContext('2d').drawImage(art, 0, 0);
+  drawCardArt(ac.getContext('2d'), c.id, base.art, base.char, d.type, plain, base.faces ? (c.f || 0) : 0);
   el.append(h('div', { class: 'art' }, ac));
   const glyphName = d.glyph ? ' · ' + d.glyph[0].toUpperCase() + d.glyph.slice(1) : '';
   el.append(h('div', { class: 'type' }, h('span', null, (TYPE_NAME[d.type] || d.type) + glyphName)));

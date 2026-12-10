@@ -1,4 +1,4 @@
-// Acts: environment, encounter pools, bosses. Plus Vigils (difficulty) and Omens (challenge modifiers).
+// Acts: environment, encounter pools, bosses. Plus Vigils (difficulty).
 export const ACTS = [
   { n: 1, id: 'mirewood', name: 'The Mirewood', sub: 'Act I', rows: 12,
     intro: 'The road into Gloamreach drowns in a forest that never dries. Lanterns float between the trees. None of them are held by anyone.',
@@ -35,11 +35,4 @@ export const VIGILS = [
   { n: 8, name: 'Lean Times', text: 'Gain 25% less gold. Reward cards are upgraded half as often.' },
   { n: 9, name: 'The Dark Learns', text: 'Elites and bosses start each fight with 15 Block and 1 Sigil.' },
   { n: 10, name: 'The Longest Night', text: 'There is no last campfire, and the Gloam Heart has 10% more HP.' },
-];
-
-export const OMENS = [
-  { id: 'glass_soul', name: 'Glass Soul', text: 'Your Max HP is halved. Start with a random rare relic.' },
-  { id: 'hoarder', name: "Hoarder's Curse", text: 'Every card you take from a reward is added 3 times.' },
-  { id: 'cursed_start', name: 'Cursed Birth', text: 'Start with 3 random curses and a random boss relic.' },
-  { id: 'elite_hunt', name: 'Elite Hunt', text: 'Many more elites appear. Elites drop an extra relic.' },
 ];

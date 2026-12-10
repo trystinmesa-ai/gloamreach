@@ -43,3 +43,14 @@ export const LAMPS = {
   dawn: [[0.5,0.4,"#ffe08a",0.3]],
   vault_crown: [[0.5,0.41,"#ffc860",0.2],[0.179,0.45,"#ff9a30",0.15],[0.814,0.45,"#ff9a30",0.14],[0.5,0.54,"#ffb040",0.22]],
 };
+// card pictures: assets/cards/<sheet>.webp, 4 per row, 360x203 each. 'id~1' is a two-faced card's shade side.
+export const CARD_SHEETS = {
+  hexwife: 'thornlash barkskin hex_whisper reap nettle mutter hedgewall sap gnarled_grasp witherbreath rootsnare brambleguard pinprick whispering_rot fester curse_bloom harvest spite_tithe blackroot malediction thornmantle grudge wilt rotlight hexbound_hide hags_bargain final_rite wicker_effigy old_hunger bramble_crown mire_kiss'.split(' '),
+  bellmonk: 'ember_palm stone_stance gale_step toll iron_hymn stone_fist rooted wind_step feather_fall gust_flurry cinder_rush searing_mantra quiet_toll fire_kata kindle mountain_breath echo_step turning_wheel harmonic_rest deep_bell whirling_sutra immolation_vow thunder_toll bell_ringer unbroken_chord resonant_soul dawn_bell great_bell'.split(' '),
+  gravecaller: 'grave_strike bone_ward raise_dead offering blood_rite call_ghoul wisplight bone_choir command corpse_wall grave_tithe rattle shovel_swing marrow_feast exhume necrotic_bond feed_hungry plague_rats pact_of_ash soul_harvest ossuary_pact conscription blood_tithe hollow_legion bone_colossus deathless_hymn requiem red_tithe'.split(' '),
+  twiceborn: 'gleam_cut gleam_cut~1 halo_ward halo_ward~1 glance glance~1 judgement judgement~1 dawnlight dawnlight~1 penitent_lash penitent_lash~1 glass_wall glass_wall~1 penumbra penumbra~1 twin_reflection mirrorstep mirrorstep~1 shatter shatter~1 kaleidoscope vigil_candle vigil_candle~1 martyrdom martyrdom~1 sunken_halo sunken_halo~1 reliquary_glass broken_vow broken_vow~1 requited requited~1 eclipse eclipse~1 split_soul mirror_saint other_side twofold_prayer twofold_prayer~1 shard shard~1'.split(' '),
+  diviner: 'knuckle_strike bone_shield cast_bones read_bones loaded_toss snake_eyes weighted_bones pair_up scatter_shot pocket_bone omen_reader marked_fate even_odds jackpot rattlebag knuckle_charm tithe_of_bones fate_twister double_down ivory_ward lucky_strike hex_of_sixes crooked_fate bone_avalanche gamblers_ruin straight_flush'.split(' '),
+  any: 'lantern_swing rusted_nail ashen_veil grave_coin scavenge duskblade pilgrim_step cleave_dark dark_bargain mimic_moth thorn_wire purge ash_harvest hunters_mark second_skin moonlit_forge soul_lantern stolen_hour wyrd_tapestry'.split(' '),
+  curse: 'doubt regret gnawing_rot leaden_dread vow_of_silence heartbeat'.split(' '),
+  status: 'wound spore brine ash tears'.split(' '),
+};

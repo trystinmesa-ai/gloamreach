@@ -8,7 +8,7 @@ import { richText, GLOSSARY } from '../engine/text.js';
 import { itemIcon, glyph, icon, sprite, spriteSize } from '../art/ink.js';
 import { useDraughtInCombat, combatActive } from './combat.js';
 import { getMeta, saveMeta, CHAR_ORDER } from '../core/meta.js';
-import { ACTS, VIGILS, OMENS } from '../content/acts.js';
+import { ACTS, VIGILS } from '../content/acts.js';
 import * as Cloud from '../core/cloud.js';
 
 export const rerender = () => window.dispatchEvent(new Event('gloam:render'));
@@ -335,12 +335,12 @@ export function runSheet(e) {
   const tabs = h('div', { class: 'tabs' }), body = h('div', null);
   const stat = (ic, n, label) => h('div', { class: 'estat' }, icon(ic), h('b', null, n), h('small', null, label));
   const when = new Date(e.t).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
-  const size = spriteSize(e.char), omens = (e.omens || []).map((id) => (OMENS.find((o) => o.id === id) || {}).name).filter(Boolean);
+  const size = spriteSize(e.char);
   const head = h('div', null,
     h('div', { class: 'runhead' }, h('div', { class: 'foe-pic' }, sprite(e.char, 82 / Math.max(size.h, size.w) / size.k, 'still')),
       h('div', null, h('b', null, runResult(e)), h('div', null, `Floor ${e.floor} · ${e.vigil ? `Vigil ${e.vigil} (${VIGILS[e.vigil - 1].name})` : 'No Vigil'}`),
         !e.won && e.foes && e.foes.length ? h('div', { class: 'dim' }, `Slain by ${foeNames(e.foes)}`) : null,
-        omens.length ? h('div', { class: 'dim' }, `Omens: ${omens.join(', ')}`) : null, h('div', { class: 'dim' }, when))),
+        h('div', { class: 'dim' }, when))),
     details ? h('div', { class: 'estats' }, stat('n_fight', e.kills, 'slain'), stat('n_elite', e.elites, 'elites'), stat('cards', e.cards, 'cards played'), stat('coin', e.earned, 'gold earned'), stat('hourglass', e.mins, 'minutes'), stat('map', `${Math.max(0, e.hp)}/${e.maxHp}`, 'final HP')) : null);
   const views = {
     deck() {

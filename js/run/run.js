@@ -56,11 +56,11 @@ export const act = () => ACTS[G.run.act - 1];
 const gm = (name, v) => { for (const r of G.run.relics) { const d = R.relic(r.id); if (d.run && d.run[name]) v = d.run[name](v, G.run); } return v; };
 export function draughtSlots() { return gm('draughtSlots', 3) - (G.run.vigil >= 9 ? 0 : 0); }
 
-export function newRun(charId, vigil = 0, omens = []) {
+export function newRun(charId, vigil = 0) {
   const ch = R.char(charId);
   const seed = rng.newSeed();
   const run = {
-    v: 1, seed, char: charId, vigil, omens,
+    v: 1, seed, char: charId, vigil,
     rng: { map: rng.stream(seed ^ 0x1111), reward: rng.stream(seed ^ 0x2222), event: rng.stream(seed ^ 0x3333), shop: rng.stream(seed ^ 0x4444), combat: rng.stream(seed ^ 0x5555) },
     act: 1, hp: ch.hp, maxHp: ch.hp, gold: ch.gold,
     deck: ch.starter.map((id) => mk(id)),
@@ -74,8 +74,6 @@ export function newRun(charId, vigil = 0, omens = []) {
   };
   G.run = run; G.battle = null;
   if (vigil >= 6) run.deck.push(mk('doubt'));
-  if (omens.includes('glass_soul')) { run.maxHp = Math.ceil(run.maxHp / 2); run.hp = Math.min(run.hp, run.maxHp); gainRelic(randomRelic('rare')); }
-  if (omens.includes('cursed_start')) { for (let i = 0; i < 3; i++) addCurse(); gainRelic(randomRelic('boss')); }
   startAct(1);
   return run;
 }
@@ -84,7 +82,7 @@ function startAct(n) {
   const r = G.run;
   r.act = n;
   const A = ACTS[n - 1];
-  r.map = generateMap(r.rng.map, A, { vigil: r.vigil, eliteBoost: r.omens.includes('elite_hunt') });
+  r.map = generateMap(r.rng.map, A, { vigil: r.vigil });
   r.pos = null;
   r.visited = [];
   r.visitedAct = n;
@@ -193,7 +191,6 @@ function onWin() {
   if (kind === 'elite') {
     const first = randomRelicId(relicRarity('elite'));
     items.push({ t: 'relic', id: first });
-    if (r.omens.includes('elite_hunt')) items.push({ t: 'relic', id: randomRelicId('common', [first]) });
     if (rng.chance(r.rng.reward, 0.2)) items.push({ t: 'equip', id: randomEquipId() });
   }
   if (r.screen.bonus) items.push({ t: 'relic', id: randomRelicId(r.screen.bonus) });
@@ -312,9 +309,8 @@ export function gainRelic(id) {
 }
 export function addCard(c) {
   const r = G.run;
-  const times = r.omens.includes('hoarder') && !['curse', 'status'].includes(R.card(c.id).type) ? 3 : 1;
-  for (let i = 0; i < times; i++) r.deck.push(i === 0 ? c : { ...c, u: cardUid() });
-  note('c', c.id, c.up ? 1 : 0, times);
+  r.deck.push(c);
+  note('c', c.id, c.up ? 1 : 0, 1);
   markSeen('cards', c.id);
 }
 export function addCurse() {

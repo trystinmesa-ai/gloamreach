@@ -49,7 +49,7 @@ function draft(r, ROWS, opts) {
   const parents = {};
   for (const n of Object.values(nodes)) for (const nc of n.next) (parents[key(n.r + 1, nc)] ||= []).push(n);
 
-  const eliteW = opts.eliteBoost ? 34 : opts.vigil >= 1 ? 25 : 17;
+  const eliteW = opts.vigil >= 1 ? 25 : 17;
   const table = (row) => {
     const t = [['fight', 44], ['event', 24]];
     if (row >= 3) t.push(['elite', eliteW]);
@@ -113,9 +113,9 @@ export function judge(nodes, opts = {}) {
   // a quiet road and a greedy one
   need(min('elite') === 0, 4);
   need(max('elite') >= 3, 4);
-  need(max('elite') <= (opts.eliteBoost ? 6 : opts.vigil >= 1 ? 5 : 4), 3);
-  need(num('elite', 0, rows) >= (opts.eliteBoost ? 8 : opts.vigil >= 1 ? 6 : 4), 4);
-  need(num('elite', 0, rows) <= (opts.eliteBoost ? 14 : opts.vigil >= 1 ? 10 : 7), 2);
+  need(max('elite') <= (opts.vigil >= 1 ? 5 : 4), 3);
+  need(num('elite', 0, rows) >= (opts.vigil >= 1 ? 6 : 4), 4);
+  need(num('elite', 0, rows) <= (opts.vigil >= 1 ? 10 : 7), 2);
   need(R.some((x) => x.elite >= 2 && x.rest === 0), 2); // greed without a net
   need(R.some((x) => x.elite >= 2 && x.rest >= 1), 2); // greed with one
   // something to spend gold on, but not down every road

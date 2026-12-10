@@ -66,7 +66,6 @@ export function lockedIds(charId) {
   return out;
 }
 export function maxVigil(id) { return getMeta().vigil[id] || 0; }
-export function omensUnlocked() { return !!getMeta().flags.win; }
 
 let dirty = false;
 export function markSeen(kind, id) { const s = getMeta().seen[kind]; if (!s[id]) { s[id] = 1; dirty = true; } }
@@ -79,7 +78,7 @@ function runDetails(run, won, abandoned) {
   const hist = (run.hist || []).map((x) => ({ ...x }));
   if (!won && !abandoned && hist.length) hist[hist.length - 1].h = 0;
   return {
-    abandoned: abandoned || undefined, foes, omens: run.omens, hp: won || abandoned ? run.hp : 0, maxHp: run.maxHp, gold: run.gold,
+    abandoned: abandoned || undefined, foes, hp: won || abandoned ? run.hp : 0, maxHp: run.maxHp, gold: run.gold,
     deck: run.deck.map((c) => (c.up ? [c.id, 1] : [c.id])), relics: run.relics.map((x) => x.id),
     equip: Object.values(run.equip).filter(Boolean).map((x) => x.id), draughts: run.draughts.slice(),
     kills: s.kills, elites: s.elitesKilled, cards: s.cardsPlayed, earned: s.goldEarned, mins: Math.max(1, Math.round((Date.now() - s.startedAt) / 60000)),
@@ -91,7 +90,7 @@ function runDetails(run, won, abandoned) {
 export function recordRun(run, won, abandoned = false) {
   const m = getMeta();
   const msgs = [];
-  const before = { chars: CHAR_ORDER.filter(charUnlocked), tier: bondTier(run.char), omens: omensUnlocked() };
+  const before = { chars: CHAR_ORDER.filter(charUnlocked), tier: bondTier(run.char) };
   m.stats.runs++;
   const pc = m.stats.perChar[run.char] || (m.stats.perChar[run.char] = { runs: 0, wins: 0, bestFloor: 0 });
   pc.runs++;
@@ -110,7 +109,6 @@ export function recordRun(run, won, abandoned = false) {
   if (tier > before.tier) msgs.push(`Bond ${tier}: new cards and relics unlocked!`);
   const NAMES = { gravecaller: 'Sable, the Gravecaller', twiceborn: 'Ysolde, the Twice-Born', diviner: 'Marrow, the Bone Diviner' };
   for (const c of CHAR_ORDER) if (charUnlocked(c) && !before.chars.includes(c)) msgs.push(`New character: ${NAMES[c] || c}!`);
-  if (won && !before.omens) msgs.push('Omens unlocked: optional challenge modifiers.');
   m.log.unshift({ char: run.char, won, floor: run.stats.floors, act: run.act, vigil: run.vigil, t: Date.now(), ...runDetails(run, won, abandoned) });
   m.log = m.log.slice(0, 30);
   saveMeta();
