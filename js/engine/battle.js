@@ -281,6 +281,32 @@ export class Battle {
     return Math.max(0, Math.floor(dmg));
   }
 
+  /** What an action would really do right now, found by trying it on a copy of the battle.
+   *  Returns { uid: { lo, hi, blocked, dead } } or null. Luck is rolled differently each try, so a range never gives the real roll away. */
+  forecast(fn) {
+    const out = {};
+    for (let i = 0; i < 4 || (i < 20 && Object.values(out).some((o) => o.lo !== o.hi)); i++) {
+      const r = this.run, run = { ...r, relics: structuredClone(r.relics), equip: structuredClone(r.equip), draughts: r.draughts.slice() };
+      const y = new Battle(run, structuredClone(this.s));
+      y.s.rng = rng.stream((Math.random() * 2 ** 30) | 0);
+      rng.shuffle(y.s.rng, y.s.draw);
+      if (fn(y) === false) return null;
+      for (let k = 0; y.pend && k < 6; k++) { const q = y.pend.req; y.answer(q.options.slice(0, q.n || 1).map((c) => c.u)); }
+      const now = {};
+      for (const x of y.takeFx()) {
+        if (x.type !== 'dmg' && x.type !== 'blocked') continue;
+        const o = (now[x.uid] ||= { n: 0, blocked: 0 });
+        if (x.type === 'dmg') o.n += x.n; else o.blocked += x.n;
+      }
+      for (const uid of new Set([...Object.keys(now), ...Object.keys(out)])) {
+        const o = now[uid] || { n: 0, blocked: 0 }, e = y.ent(uid), dead = !!(e && (e.dead || e.hp <= 0)), was = out[uid];
+        if (!was) out[uid] = { lo: i ? 0 : o.n, hi: o.n, blocked: o.blocked, dead: dead && !i };
+        else { was.lo = Math.min(was.lo, o.n); was.hi = Math.max(was.hi, o.n); was.blocked = Math.max(was.blocked, o.blocked); was.dead = was.dead && dead; }
+      }
+    }
+    return out;
+  }
+
   /** An attack from src to tgt. Returns unblocked damage dealt. */
   attack(src, tgt, base, opt = {}) {
     if (!tgt || tgt.dead || this.isOver()) return 0;

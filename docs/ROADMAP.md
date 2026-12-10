@@ -112,3 +112,12 @@ Status legend: ✅ done & tested · 🟡 built, needs more testing/tuning · ⬜
 - ✅ ? rooms: 11 new events (gifts, trades, gambles, traps), odds always printed; a ? can also be an ambush, merchant or cache, likelier each time it isn't
 - ✅ Fixes: the Wandering Knight now sends an elite from the current act; events no longer overwrite equipment or waste draughts; Block gained at the start of combat (Bark Mail) survives into turn 1
 - Lab, same bot before → after: 28% → 32% base, 7% → 9% Vigil 7
+
+## v0.15.0 — Clear choices
+- ✅ Events list exactly what they gave or took (the well always paid out; it just never said what)
+- ✅ Nothing is paid until you commit: burning a card, event card pickers and combat card choices all have Back. Leaving a reward behind asks first.
+- ✅ Real damage preview over each enemy (`Battle.forecast`), counting Block, debuffs, Hex and kills; random cards show a range
+- ✅ Rarity named on every card (Starter / Common / Uncommon / Rare) and on shop relics
+- ✅ Long relic collections fold into a drop-down; the merchant's words no longer sit under them
+- ✅ Balance: Reap 3+4/Hex → 4+2/Hex (Reap+ 4+6 → 6+3); Harvest and Grudge trimmed; Bramble's passive now gives 1 Block per Hex consumed. Bell of False Dawn trimmed. Sable's Skeletons, Ghouls and weaker attacks raised. Mutter and Thornmantle raised.
+- Lab (smart bot): 33% base (n300), 3% Vigil 7 (n120; was 9% of 200)

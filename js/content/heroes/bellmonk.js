@@ -170,7 +170,7 @@ R.add('card', [
   C({ id: 'resonant_soul', name: 'Resonant Soul', type: 'power', rarity: 'rare', cost: 2, upCost: 1, target: 'none', art: 'soul_ring',
     text: 'No glyph. [Resonance] effects trigger twice.', play(g) { if (!g.has(g.p, 'p_twinsoul')) g.apply(g.p, g.p, 'p_twinsoul', 1); } }),
   C({ id: 'dawn_bell', name: 'Bell of False Dawn', type: 'attack', rarity: 'rare', cost: 4, target: 'enemy', art: 'bell_dawn',
-    v: { dmg: 22 }, up: { dmg: 30 }, text: 'No glyph. Costs 1 less per [Cadence]. Deal {dmg} damage. Ring the Bell.',
+    v: { dmg: 20 }, up: { dmg: 27 }, text: 'No glyph. Costs 1 less per [Cadence]. Deal {dmg} damage. Ring the Bell.',
     costFn(g, c, v) { return Math.max(0, v - cad(g)); },
     play(g, c, t, V) { g.attack(g.p, t, V.dmg, { card: c }); if (!g.isOver()) ringBell(g); } }),
   C({ id: 'great_bell', name: 'The Great Bell', type: 'power', rarity: 'rare', cost: 1, target: 'none', art: 'bell_great',

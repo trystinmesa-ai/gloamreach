@@ -1,6 +1,6 @@
 // Non-combat screens. Each render function builds into `root` and calls `go()` to re-route.
 import { h, toast, sheet, closeModal, openModal } from './dom.js';
-import { cardEl, keywordBoxes } from './cardview.js';
+import { cardEl, RARITY, keywordBoxes } from './cardview.js';
 import { topbar, relicbar, itemInfo, showDeck, cardZoom, compendiumSheet, howToSheet, settingsSheet } from './overlays.js';
 import { G } from '../run/run.js';
 import * as Run from '../run/run.js';
@@ -234,7 +234,10 @@ export function renderReward(root, go) {
   const leave = h('button', { class: 'btn gold big', onclick: () => {
     const gi = s.items.findIndex((x) => !x.taken && x.t === 'gold');
     if (gi >= 0) Run.claim(gi);
-    Run.leaveReward(); go();
+    const left = s.items.filter((x) => !x.taken && (x.t === 'relic' || x.t === 'bossRelic' || x.t === 'equip' || (x.t === 'cards' && !x.seen)));
+    const done = () => { Run.leaveReward(); go(); };
+    if (!left.length) return done();
+    sheet('Leave without it?', h('div', { class: 'info' }, h('p', { class: 'center' }, `You have not taken: ${left.map((x) => (x.t === 'cards' ? 'a card' : x.t === 'bossRelic' ? 'a boss relic' : x.t === 'relic' ? R.relic(x.id).name : R.equip(x.id).name)).join(', ')}.`)), { footer: [h('button', { class: 'btn ghost', onclick: () => { closeModal(); done(); } }, 'Leave it'), h('button', { class: 'btn gold', onclick: () => closeModal() }, 'Go back')] });
   } }, s.kind === 'boss' ? 'Onward' : 'Continue');
   root.append(screen('rewardscreen', ...chrome(), heading(title),
     h('div', { class: 'spoils' }, h('div', { class: 'rays' }), standing(G.run.char, 178, 'sp-hero'), standing(s.kind === 'normal' ? 'loot' : 'chest_open', s.kind === 'normal' ? 104 : 148, 'sp-loot')),
@@ -242,6 +245,7 @@ export function renderReward(root, go) {
 }
 function onReward(i, go, el) {
   const s = G.run.screen, it = s.items[i];
+  if (it.t === 'cards') it.seen = 1;
   if (it.t === 'cards') return cardChoice(it.options, (k) => juice(null, () => { Run.claim(i, k); go(); }), 'Choose a card');
   if (it.t === 'bossRelic') return relicChoice(it.options, (k) => juice(null, () => { Run.claim(i, k); go(); }));
   if (it.t === 'draught' && !Run.canTakeDraught()) { toast('Draught slots full. Tap a draught at the top to discard one.'); return; }
@@ -276,7 +280,8 @@ function cardChoice(cards, onPick, title, opts = {}) {
   openModal(h('div', { class: 'sheet pick-sheet' },
     h('div', { class: 'sheet-head' }, h('h2', null, title), h('button', { class: 'btn small', onclick: () => { const keep = document.querySelector('#modal').firstChild; showDeck({ onClose: () => openModal(keep) }); } }, 'Deck')),
     grid, h('div', { class: 'sheet-body scroll' }, detail),
-    h('div', { class: 'bottombar' }, h('button', { class: 'btn ghost', onclick: () => { closeModal(); if (opts.onSkip) opts.onSkip(); } }, opts.skipLabel || 'Skip'), take)));
+    h('div', { class: 'bottombar' }, opts.onBack ? h('button', { class: 'btn ghost', onclick: () => { closeModal(); opts.onBack(); } }, 'Back') : null,
+      h('button', { class: 'btn ghost', onclick: () => { closeModal(); if (opts.onSkip) opts.onSkip(); } }, opts.onSkip ? 'Skip' : 'Back'), take)));
   if (cards.length) choose(Math.floor(cards.length / 2));
 }
 function relicChoice(ids, onPick) {
@@ -324,15 +329,15 @@ export function renderShop(root, go) {
   const items = h('div', { class: 'shoprow' });
   const addItem = (kind, k, it, i) => {
     const d = kind === 'relic' ? R.relic(it.id) : kind === 'equip' ? R.equip(it.id) : R.draught(it.id);
-    const box = h('button', { class: 'ibox' }, socket(itemIcon(kind, it.id, d.art), d.rarity || ''), h('div', { class: 'iname' }, d.name), price(it));
-    box.addEventListener('click', () => sheet(d.name, itemInfo(kind, it.id), { footer: buyBtns(it, () => tryBuy(k, i, d.name, box)) }));
+    const box = h('button', { class: 'ibox' }, socket(itemIcon(kind, it.id, d.art), d.rarity || ''), h('div', { class: 'iname' }, d.name), RARITY[d.rarity] ? h('div', { class: 'irar ' + d.rarity }, RARITY[d.rarity]) : null, price(it));
+    box.addEventListener('click', () => sheet(d.name, h('div', null, itemInfo(kind, it.id), kind === 'equip' && G.run.equip[d.slot] ? h('p', { class: 'center dim' }, `Replaces your ${R.equip(G.run.equip[d.slot].id).name}.`) : null), { footer: buyBtns(it, () => tryBuy(k, i, d.name, box)) }));
     items.append(h('div', { class: 'shopitem' + (it.sold ? ' sold' : '') }, box));
   };
   st.relics.forEach((it, i) => addItem('relic', 'relics', it, i));
   st.equip.forEach((it, i) => addItem('equip', 'equip', it, i));
   st.draughts.forEach((it, i) => addItem('draught', 'draughts', it, i));
   const rem = h('button', { class: 'ibox' }, socket(icon('flame'), 'burn'), h('div', { class: 'iname' }, 'Burn a card'), price(st.remove));
-  rem.addEventListener('click', () => { if (!st.remove.used) tryBuy('remove'); });
+  rem.addEventListener('click', () => { if (!st.remove.used && Run.buy('remove')) go(); });
   items.append(h('div', { class: 'shopitem' + (st.remove.used ? ' sold' : '') }, rem));
   const shelf = (label, body) => h('div', { class: 'shelf' }, h('div', { class: 'shelf-tag' }, h('span', null, label)), body);
   root.append(screen('shop', ...chrome(),
@@ -393,7 +398,7 @@ let evSeen = '';
 export function renderEvent(root, go) {
   const r = G.run, s = r.screen;
   const ev = R.event(s.id);
-  const page = ev.pages[s.page];
+  const page = Run.eventPage(s);
   const prop = ev.prop || { altar_thorn: 'ev_altar' }[ev.art] || 'ev_' + ev.art;
   const choices = h('div', { class: 'choices' });
   page.choices.forEach((ch, i) => {
@@ -407,8 +412,23 @@ export function renderEvent(root, go) {
   const tall = Math.min(300, window.innerHeight * 0.33);
   root.append(screen('event', ...chrome(),
     h('div', { class: 'ev-scene' + (evSeen === s.id + r.stats.floors ? '' : ' arriving') }, h('div', { class: 'ev-glow' }), standing(prop, tall * (ev.size || 1), 'ev-prop'), standing(r.char, tall * 0.6, 'ev-hero')),
-    h('div', { class: 'panel ev-panel' }, h('h2', null, ev.title), rule(), h('div', { class: 'scroll ev-body' }, h('p', { html: richText(text) }), choices))));
+    h('div', { class: 'panel ev-panel' }, h('h2', null, ev.title), rule(), h('div', { class: 'scroll ev-body' }, h('p', { html: richText(text) }), gotList(s.got), choices))));
   evSeen = s.id + r.stats.floors;
+}
+
+/** what the last choice really changed, spelled out */
+function gotList(got) {
+  if (!got || !got.length) return null;
+  const list = h('div', { class: 'got' });
+  for (const x of got) {
+    let ic, verb, name, sub = '', open = null;
+    if (x.t === 'card') { ic = icon('cards'); verb = x.up ? 'Upgraded' : x.lost ? 'Lost' : 'Added'; name = cardDef(x.c).name + (x.c.up ? '+' : ''); sub = RARITY[R.card(x.c.id).rarity] || (R.card(x.c.id).type === 'curse' ? 'Curse' : ''); open = () => cardZoom(x.c); }
+    else if (['relic', 'equip', 'draught'].includes(x.t)) { const d = R[x.t](x.id); ic = itemIcon(x.t, x.id, d.art); verb = x.lost ? 'Lost' : 'Gained'; name = d.name; sub = d.text || ''; open = () => sheet(d.name, itemInfo(x.t, x.id)); }
+    else { ic = x.t === 'gold' ? icon('coin') : icon('n_heal'); verb = x.t === 'hp' && x.n > 0 ? 'Healed' : x.n > 0 ? 'Gained' : 'Lost'; name = `${Math.abs(x.n)} ${{ gold: 'gold', hp: 'HP', maxHp: 'Max HP' }[x.t]}`; }
+    const bad = x.lost ? x.t !== 'card' : x.n < 0 || (x.t === 'card' && R.card(x.c.id).type === 'curse');
+    list.append(h(open ? 'button' : 'div', { class: 'gotrow' + (bad ? ' bad' : ''), onclick: open }, socket(ic), h('div', null, h('b', null, `${verb} ${name}`), sub ? h('small', { html: richText(sub) }) : null), open ? glyph('fwd') : null));
+  }
+  return list;
 }
 
 // ================= pick (remove / upgrade / transform / duplicate) =================
@@ -416,7 +436,7 @@ const PICK_TITLE = { upgrade: 'Upgrade a card', remove: 'Remove a card', removeC
 export function renderPick(root, go) {
   const s = G.run.screen;
   const opts = Run.pickable(s.mode);
-  const n = s.n || 1;
+  const n = s.n || 1, cost = s.shop && !s.shop.stock.remove.used ? s.shop.stock.remove.price : 0;
   const chosen = new Set();
   const grid = h('div', { class: 'grid' });
   const confirm = h('button', { class: 'btn gold off' }, 'Confirm');
@@ -430,23 +450,25 @@ export function renderPick(root, go) {
       if (chosen.has(c.u)) chosen.delete(c.u); else { if (chosen.size >= n) { const first = chosen.values().next().value; chosen.delete(first); redraw[first] && redraw[first](); } chosen.add(c.u); }
       draw();
       confirm.classList.toggle('off', chosen.size === 0);
-      confirm.textContent = chosen.size ? `Confirm (${chosen.size}/${n})` : 'Confirm';
+      confirm.textContent = cost ? `Burn · ${cost} gold` : chosen.size && n > 1 ? `Confirm (${chosen.size}/${n})` : 'Confirm';
     });
     redraw[c.u] = draw;
     grid.append(wrap);
   }
   confirm.addEventListener('click', async () => {
     if (!chosen.size || confirm.dataset.busy) return;
+    if (cost && G.run.gold < cost) { toast('Not enough gold.'); return; }
     confirm.dataset.busy = 1;
     const ids = [...chosen], deck = G.run.deck, before = ids.map((u) => ({ ...deck.find((c) => c.u === u) })), at = ids.map((u) => deck.findIndex((c) => c.u === u)), mode = s.mode;
     Run.confirmPick(ids);
+    if (s.shop) shopSays = pickLine('burn');
     const after = mode === 'upgrade' ? ids.map((u) => G.run.deck.find((c) => c.u === u)) : mode === 'transform' ? at.map((i) => G.run.deck[i]) : [];
     await cardScene(mode, before, after);
     go();
   });
-  const cancel = s.rest ? h('button', { class: 'btn ghost', onclick: () => { G.run.screen = { type: 'rest', done: false }; Run.save(); go(); } }, 'Back') : null;
-  const skip = !s.rest && !s.shop ? h('button', { class: 'btn ghost', onclick: () => { Run.confirmPick([]); go(); } }, 'Skip') : null;
-  root.append(screen('pick', ...chrome(), heading(PICK_TITLE[s.mode] || 'Choose', s.mode === 'upgrade' ? 'Selected cards preview their upgrade' : n > 1 ? `Choose ${n}` : ''), h('div', { class: 'scroll grow' }, grid), h('div', { class: 'bottombar' }, cancel, skip, confirm)));
+  const cancel = Run.canGoBack() ? h('button', { class: 'btn ghost', onclick: () => { Run.goBack(); go(); } }, 'Back') : null;
+  const skip = !cancel || G.run.undoAt ? h('button', { class: 'btn ghost', onclick: () => { Run.confirmPick([]); go(); } }, 'Skip') : null;
+  root.append(screen('pick', ...chrome(), heading(s.shop ? 'Burn a card' : PICK_TITLE[s.mode] || 'Choose', cost ? `${cost} gold, paid only if you burn one` : s.mode === 'upgrade' ? 'Selected cards preview their upgrade' : n > 1 ? `Choose ${n}` : ''), h('div', { class: 'scroll grow' }, grid), h('div', { class: 'bottombar' }, cancel, skip, confirm)));
 }
 const redraw = {};
 
@@ -454,7 +476,7 @@ const redraw = {};
 export function renderOffer(root, go) {
   const s = G.run.screen;
   root.append(screen('offer', ...chrome(), heading('An offering')));
-  cardChoice(s.cards, (k) => { Run.takeOffer(k); go(); }, 'Choose a card', { onSkip: () => { Run.takeOffer(-1); go(); } });
+  cardChoice(s.cards, (k) => { Run.takeOffer(k); go(); }, 'Choose a card', { onSkip: () => { Run.takeOffer(-1); go(); }, onBack: Run.canGoBack() ? () => { Run.goBack(); go(); } : null });
 }
 
 // ================= death / victory =================

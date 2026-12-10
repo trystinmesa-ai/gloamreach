@@ -107,6 +107,8 @@ function plan(b, hpW, pots) {
   }
   return best.seq;
 }
+let PLAYS = null; // what each card really did: 'id|act' -> [plays, damage, biggest hit, energy]
+const pool_ = (b) => b.s.foes.reduce((a, f) => a + (f.dead ? 0 : Math.max(0, f.hp) + f.block), 0);
 let SKILL = 1; // 1 = careful, 0 = plays whatever looks fun
 function turn(b, pots) {
   if (!SKILL) { let g = 0; while (b.s.phase === 'player' && g++ < 30) { const ms = moves(b, 0).filter((m) => m.k === 'play'); if (!ms.length) break; doMove(b, ms[Math.floor(Math.random() * ms.length)]); } if (b.s.phase === 'player') b.endTurn(); resolve(b); b.fxq.length = 0; return; }
@@ -118,7 +120,9 @@ function turn(b, pots) {
     for (const m of seq) {
       const n0 = b.s.hand.length;
       if (b.s.phase !== 'player') return;
+      const c0 = m.k === 'play' && b.s.hand.find((x) => x.u === m.u), hp0 = c0 && pool_(b), en0 = b.s.energy;
       if (!doMove(b, m)) { re = true; break; }
+      if (c0 && PLAYS) { const k = c0.id + (c0.f ? ':1' : '') + (c0.up ? '+' : '') + '|' + G.run.act, p = (PLAYS[k] ||= [0, 0, 0, 0]), d = Math.max(0, hp0 - pool_(b)); p[0]++; p[1] += d; p[2] = Math.max(p[2], d); p[3] += en0 - b.s.energy; }
       if (b.s.hand.length > n0 - 1 || m.k === 'reroll') { re = true; break; } // new cards: think again
     }
     if (!re) break;
@@ -169,6 +173,7 @@ function route(r) { // look ahead down every road
 // ---------- a whole run ----------
 export function play(ch, vigil, opt = {}) {
   const rec = { ch, vigil, picks: [], relics: [], fights: [], won: false };
+  PLAYS = rec.plays = {};
   Run.newRun(ch, vigil, opt.omens || []);
   let steps = 0;
   while (steps++ < 600) {
@@ -211,7 +216,7 @@ export function play(ch, vigil, opt = {}) {
     }
     else if (s.type === 'treasure') { Run.openTreasure(); rec.relics.push(s.relic); Run.proceed(); }
     else if (s.type === 'event') {
-      const ev = R.event(s.id), p = ev.pages[s.page];
+      const p = Run.eventPage(s);
       let ok = p.choices.map((c, i) => [c, i]).filter(([c]) => !c.cond || c.cond(r, Run.eventApi()));
       if (DRAFT !== 'random') { if (r.hp < r.maxHp * 0.5) ok = ok.filter(([c]) => !/Lose \d+ HP|elite|fight/i.test(c.desc || '')).length ? ok.filter(([c]) => !/Lose \d+ HP|elite|fight/i.test(c.desc || '')) : ok; const good = ok.filter(([c]) => (c.desc || '') && !/curse|Regret|Dread|Rot|Doubt/i.test(c.desc)); if (good.length) ok = good; }
       Run.chooseEvent(ok[Math.floor(Math.random() * ok.length)][1]);

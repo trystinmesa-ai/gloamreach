@@ -163,7 +163,7 @@ R.add('event', [
         ] },
       vial: end('A stoppered vial bobs up on water that was not there before.'),
       learn: end('The well explains, at length, what you have been doing wrong. One of your cards feels sharper.'),
-      none: end('You wait a long time. There is no splash.'),
+      none: end('You wait a long time. There is no splash. Nothing comes back up this time.'),
       thrown: { text: 'Something rattles up out of the dark, and it is yours now.', choices: [{ label: 'Continue', go() {} }] },
       shout: { text: 'The well is quiet for a long time. Then it says your name again, more respectfully.', choices: [{ label: 'Continue', go() {} }] },
     } }),

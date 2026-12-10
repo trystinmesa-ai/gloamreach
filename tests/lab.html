@@ -35,6 +35,12 @@ lab.report = (runs = lab.runs) => {
   const st = runs.filter((r) => r.stuck || r.fights.some((f) => f.stuck)); if (st.length) L.push('stuck ' + st.length + ' ' + st.slice(0, 4).map((r) => r.stuck || r.killer).join(';'));
   return L.join('\n') + `\n${lab.ms}ms`;
 };
+/** damage each card really dealt: average, biggest, and per energy, by act */
+lab.dmg = (ch, act, min = 20) => {
+  const o = {};
+  for (const r of lab.runs) if (!r.error && r.ch === ch) for (const k in r.plays) { const [id, a] = k.split('|'); if (act && +a !== act) continue; const x = (o[id] ||= [0, 0, 0, 0]); const p = r.plays[k]; x[0] += p[0]; x[1] += p[1]; x[2] = Math.max(x[2], p[2]); x[3] += p[3]; }
+  return Object.entries(o).filter(([, x]) => x[0] >= min && x[1] / x[0] > 2).map(([id, x]) => [id, x[0], +(x[1] / x[0]).toFixed(1), x[2], x[3] ? +(x[1] / x[3]).toFixed(1) : 0]).sort((a, b) => b[2] - a[2]).map((x) => x.join(' ')).join('; ');
+};
 // progress score of a run: floors, plus a lump for winning
 const score = (r) => r.floors + (r.won ? 8 : 0);
 /** What taking a card did for a run, compared with the runs that were offered it and passed (best measured with draft:'random'). */

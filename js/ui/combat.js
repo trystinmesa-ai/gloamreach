@@ -4,7 +4,7 @@ import { cardEl, keywordBoxes } from './cardview.js';
 import { G } from '../run/run.js';
 import * as Run from '../run/run.js';
 import { R, cardDef } from '../engine/registry.js';
-import { sprite, spriteSize, glyph, itemIcon, inkMotif, THRALL_SPRITE } from '../art/ink.js';
+import { sprite, spriteSize, glyph, icon, itemIcon, inkMotif, THRALL_SPRITE } from '../art/ink.js';
 import { topbar, relicbar, showDeck, showPile, showStatusInfo, flashRelic } from './overlays.js';
 import { cardText } from '../engine/text.js';
 import { THRALLS } from '../content/heroes/gravecaller.js';
@@ -206,6 +206,7 @@ function update() {
   ui.els.endBtn.classList.toggle('off', s.phase !== 'player');
   renderEquips();
   layoutHand();
+  renderForecast();
   renderPreview();
   updateTopbar();
 }
@@ -368,6 +369,35 @@ function select(u) {
 }
 function deselect() { if (ui.sel || ui.armed) { ui.sel = null; ui.armed = null; update(); } }
 
+/** Numbers over each enemy: what the selected card would really do to it. `over` = the enemy under the finger. */
+function renderForecast(over = null) {
+  for (const el of ui.els.screen.querySelectorAll('.fc, .bite')) el.remove();
+  ui.forecast = {};
+  const b = ui.b;
+  if (b.s.phase !== 'player' || b.pend || ui.busy) return;
+  let fn = null, aimed = false;
+  const c = ui.sel && b.s.hand.find((x) => x.u === ui.sel);
+  if (c && b.canPlay(c)) { aimed = b.needsTarget(c); fn = (y, t) => y.play(c.u, t); }
+  else if (ui.armed && ui.armed.slot) { aimed = true; const s = ui.armed.slot; fn = (y, t) => y.useEquip(s, t); }
+  else if (ui.armed && ui.armed.draught !== undefined) { aimed = true; const i = ui.armed.draught; fn = (y, t) => y.useDraught(i, t); }
+  if (!fn) return;
+  const all = {};
+  try {
+    if (!aimed) Object.assign(all, b.forecast((y) => fn(y, null)));
+    else if (over || b.foes.length === 1) Object.assign(all, b.forecast((y) => fn(y, over || b.foes[0].uid)));
+    else for (const f of b.foes) { const r = b.forecast((y) => fn(y, f.uid)); if (r && r[f.uid]) all[f.uid] = r[f.uid]; }
+  } catch (e) { console.warn('forecast', e); return; }
+  ui.forecast = all;
+  for (const uid in all) {
+    const r = all[uid], el = entEl(uid), ent = b.ent(uid);
+    if (!el || !ent || ent.dead || !(r.hi || r.blocked)) continue;
+    el.append(h('div', { class: 'fc' + (r.dead ? ' dead' : '') + (uid === 'p' ? ' self' : '') }, r.dead && uid !== 'p' ? icon('skull') : null, h('b', null, fcNum(r)), r.blocked ? h('small', null, `${r.blocked} blocked`) : null));
+    const bar = el.querySelector('.hpbar'), left = Math.max(0, ent.hp - r.lo) / ent.maxHp;
+    if (r.lo) bar.querySelector('.fill').after(h('div', { class: 'bite', style: { left: left * 100 + '%', width: Math.max(0, ent.hp / ent.maxHp - left) * 100 + '%' } }));
+  }
+}
+const fcNum = (r) => (r.lo === r.hi ? r.hi : `~${r.lo}-${r.hi}`);
+
 function renderPreview() {
   const box = ui.els.preview;
   box.innerHTML = '';
@@ -383,6 +413,11 @@ function renderPreview() {
   let hint = '';
   if (!can) hint = d.unplayable ? 'This card cannot be played.' : (b.cost(c) !== 'X' && b.cost(c) > b.s.energy) ? 'Not enough energy.' : 'Cannot be played right now.';
   else if (b.needsTarget(c) && b.foes.length > 1) hint = 'Tap an enemy to play';
+  else {
+    const hits = b.foes.filter((f) => ui.forecast[f.uid] && (ui.forecast[f.uid].hi || ui.forecast[f.uid].blocked));
+    const txt = hits.map((f) => { const r = ui.forecast[f.uid]; return fcNum(r) + (r.dead ? ' (kills)' : r.blocked ? ` (${r.blocked} blocked)` : ''); });
+    if (txt.length) hint = `${d.type === 'attack' ? 'Deals' : 'Would deal'} ${txt.length > 1 && new Set(txt).size === 1 ? txt[0] + ' to each' : txt.join(', ')}`;
+  }
   const acts = h('div', { class: 'acts' });
   if (R.card(c.id).faces && G.run.char === 'twiceborn') {
     const m = b.p.mech, free = (b.s.flags.freeFlips || 0) > 0;
@@ -436,7 +471,7 @@ function attachCardInput(el, u) {
     if (!down || e.pointerId !== pid) return;
     const dx = e.clientX - sx, dy = e.clientY - sy;
     if (!dragging && (dy < -18 || Math.abs(dx) > 24 && dy < -8)) {
-      dragging = true; el.classList.add('dragging');
+      dragging = true; el.classList.add('dragging'); ui.hot = undefined;
       ui.sel = u; ui.armed = null;
       ui.els.preview.innerHTML = '';
       for (const fe of ui.foeEls.values()) fe.classList.toggle('targetable', ui.b.needsTarget(ui.b.s.hand.find((x) => x.u === u) || {}));
@@ -448,6 +483,8 @@ function attachCardInput(el, u) {
       if (aim) { el.style.transform = 'translate(-52px, -14px)'; aimArrow(hr.left + hr.width / 2, hr.top + 6, e.clientX, e.clientY, !!foeUnder(e.clientX, e.clientY)); }
       else { aimArrow(); el.style.transform = `${base} translate(${dx}px, ${dy}px)`; el.classList.toggle('ready', e.clientY < hr.top - 30 && !!card && ui.b.canPlay(card)); }
       const over = foeUnder(e.clientX, e.clientY);
+      const hot = e.clientY < hr.top - 6 ? (card && ui.b.needsTarget(card) ? over || '' : 'all') : null;
+      if (hot !== ui.hot) { ui.hot = hot; if (hot === null) { for (const x of ui.els.screen.querySelectorAll('.fc, .bite')) x.remove(); } else renderForecast(over); }
       for (const [uid, fe] of ui.foeEls) fe.classList.toggle('target', uid === over);
     }
   });
@@ -491,23 +528,34 @@ function foeUnder(x, y) {
 export async function act(fn, opt = {}) {
   // taps made while an animation is playing are queued, not dropped
   if (ui.busy) { ui.queue.push(() => act(fn, opt)); return; }
-  const b = ui.b;
+  const b = ui.b, snap = opt.playedU ? battleSnap() : null; // playing a card that then asks for a choice can be taken back
   const ok = fn();
   if (ok === false) { update(); runQueued(); return; } // a refused tap must not hold up whatever was tapped after it
   ui.busy = true;
   try {
-    ui.sel = null; renderPreview(); // nothing may stand between the player and the animation
+    ui.sel = null; renderForecast(); renderPreview(); // nothing may stand between the player and the animation
     if (opt.playedU) sendCard(opt.playedU);
     ui.els.energy.innerHTML = `<b>${b.s.energy}</b><small>/${b.s.baseEnergy}</small>`;
     layoutHand();
     await playFx(b.takeFx());
   } finally { ui.busy = false; ui.style = null; }
-  if (b.pend) { ui.queue = []; update(); showPick(); return; }
+  if (b.pend) { ui.queue = []; ui.snap = snap && canTakeBack(snap) ? snap : opt.keep ? ui.snap : null; update(); showPick(); return; }
+  ui.snap = null;
   const res = Run.afterAction();
   if (res === 'won') { ui.queue = []; update(); banner(G.run.screen.type === 'victory' ? 'The Heart stops' : 'Victory'); await sleep(900); ui.go(); return; }
   if (res === 'lost') { ui.queue = []; update(); banner('Defeated'); await sleep(1300); ui.go(); return; }
   update();
   runQueued();
+}
+const BSNAP = ['relics', 'equip', 'draughts', 'gold', 'hp'];
+function battleSnap() { const r = G.run; return JSON.stringify({ s: ui.b.s, ...Object.fromEntries(BSNAP.map((k) => [k, r[k]])) }); }
+/** only if nothing new was learned: no card drawn, no die rolled */
+function canTakeBack(snap) { const a = JSON.parse(snap).s, s = ui.b.s; return JSON.stringify(a.rng) === JSON.stringify(s.rng) && a.draw.length === s.draw.length && !ui.b.isOver(); }
+function takeBack(snap) {
+  const { s, ...rest } = JSON.parse(snap), b = ui.b;
+  Object.assign(G.run, rest);
+  b.s = G.run.battle = s; b.pend = null; b.ctx = {}; b.fxq = [];
+  Run.save(); ui.go();
 }
 function runQueued() { const next = ui.queue.shift(); if (next) next(); }
 
@@ -791,7 +839,8 @@ function showPick() {
   }
   confirm.addEventListener('click', () => { closeModal(); act(() => { b.answer([...chosen]); return true; }); });
   const skip = req.optional ? h('button', { class: 'btn ghost', onclick: () => { closeModal(); act(() => { b.answer([]); return true; }); } }, 'Skip') : null;
-  sheet(req.prompt || 'Choose a card', grid, { noClose: true, footer: [skip, confirm] });
+  const snap = ui.snap, back = snap ? h('button', { class: 'btn ghost', onclick: () => { b.pend = null; closeModal(); takeBack(snap); } }, 'Back') : null;
+  sheet(req.prompt || 'Choose a card', grid, { noClose: true, footer: [back, skip, confirm] });
 }
 
 // an info sheet can open over a pick; when it closes, the pick must come back or the fight is stuck

@@ -57,8 +57,22 @@ export function relicbar() {
     const def = R.equip(it.id);
     bar.append(h('button', { class: 'relic equip', onclick: () => equipSheet(it.id) }, itemIcon('equip', it.id, def.art)));
   }
+  // a long collection folds into a drop-down instead of running off the screen
+  const all = [...bar.children], room = Math.max(4, Math.floor((Math.min(window.innerWidth, 620) - 160) / 41));
+  if (all.length > room) {
+    for (const el of all.slice(room)) el.remove();
+    bar.append(h('button', { class: 'relic-more', onclick: allRelicsSheet, 'aria-label': 'All relics' }, `+${all.length - room}`, h('i', null, '▾')));
+  }
   bar.append(h('div', { class: 'floor' }, `${ACTS[r.act - 1].sub} · Floor ${r.stats.floors}`));
   return bar;
+}
+
+export function allRelicsSheet() {
+  const r = G.run, list = h('div', { class: 'rewards' });
+  const row = (kind, id, sub) => { const d = kind === 'relic' ? R.relic(id) : R.equip(id); list.append(h('div', { class: 'reward' }, h('div', { class: 'socket ' + (d.rarity || '') }, itemIcon(kind, id, d.art)), h('div', { class: 'rtext' }, h('b', null, d.name), h('small', null, sub), h('span', { class: 'rdesc', html: richText(d.text + (d.activeText ? ` Active: ${d.activeText}` : '')) })))); };
+  for (const slot of ['weapon', 'armor', 'charm']) if (r.equip[slot]) row('equip', r.equip[slot].id, slot[0].toUpperCase() + slot.slice(1));
+  for (const x of r.relics) row('relic', x.id, `${RAR[R.relic(x.id).rarity] || ''} relic`);
+  sheet(`Relics (${r.relics.length})`, list);
 }
 
 export function flashRelic(id) {
@@ -252,7 +266,8 @@ export function howToSheet() {
   sheet('How to play', h('div', { class: 'info' },
     P('n_rest', 'Each turn you get energy (the number at bottom left) and draw 5 cards. <b>Tap a card</b> to see it large, then tap <b>Play</b>, or tap an enemy to target it. You can also <b>drag</b> a card upward to play it.'),
     P('n_fight', 'The icon above each enemy shows what it will do next turn. A red number is an attack. Gain [Block] to absorb damage; Block disappears at the start of your next turn.'),
-    P('n_event', 'Tap enemies, yourself, relics, equipment and draughts to read what they do. Nothing in this game uses hover.'),
+    P('n_event', 'Pick up an attack and a number appears over each enemy: the <b>real damage</b> it will take, after Block and every bonus. A skull means it dies. Tap enemies, yourself, relics, equipment and draughts to read what they do.'),
+    P('cards', 'Cards come in three rarities, named on the bottom edge: <b>Common</b> (grey), <b>Uncommon</b> (blue) and <b>Rare</b> (gold). Starter cards are bronze.'),
     P('n_hone', 'Equipment charges up during combat. When it glows, tap it to use its active ability.'),
     P('n_treasure', 'Choose your path on the map. Elites hit hard, but they always drop a relic, and better ones the deeper you go. A <b>?</b> can be a gift, a gamble, a trap or an ambush. Rest sites heal you or upgrade a card. Defeat the boss at the end of each act.'),
     P('n_boss', 'Death is permanent. Each run earns <b>Bond</b> with your character, which unlocks new cards and relics. Winning unlocks harder <b>Vigils</b>.')));

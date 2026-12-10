@@ -5,6 +5,7 @@ import { cardText, keywordsOf } from '../engine/text.js';
 import { cardArt, CW, CH } from '../art/ink.js';
 
 const TYPE_NAME = { attack: 'Attack', skill: 'Skill', power: 'Power', curse: 'Curse', status: 'Status' };
+export const RARITY = { starter: 'Starter', common: 'Common', uncommon: 'Uncommon', rare: 'Rare' };
 const CHAR_NAME = { hexwife: 'Hexwife', bellmonk: 'Bellmonk', gravecaller: 'Gravecaller', twiceborn: 'Twice-Born', diviner: 'Diviner', any: 'Neutral' };
 
 export function cardEl(c, opts = {}) {
@@ -13,7 +14,6 @@ export function cardEl(c, opts = {}) {
   const g = opts.g;
   const cls = ['card', d.type, base.rarity, c.up ? 'up' : '', opts.big ? 'big' : '', opts.cls || ''].join(' ');
   const el = h('div', { class: cls, 'data-u': c.u });
-  el.append(h('div', { class: 'gem' }));
   if (!d.unplayable) {
     let cost = baseCost(c), shown = cost, mod = '';
     if (g && g.s) { shown = g.cost(c); if (shown !== 'X' && cost !== 'X') mod = shown < cost ? 'mod-down' : shown > cost ? 'mod-up' : ''; }
@@ -34,6 +34,7 @@ export function cardEl(c, opts = {}) {
   const lines = (perLine) => segs.reduce((a, n) => a + Math.ceil(n / perLine), 0);
   const size = plain.length < 24 && lines(14) <= 2 ? ' l' : lines(15) <= 3 ? '' : lines(16) <= 4 ? ' s' : lines(18) <= 5 ? ' xs' : ' xxs';
   el.append(h('div', { class: 'text' + size }, h('div', { html: text })));
+  if (RARITY[base.rarity]) el.append(h('div', { class: 'rar' }, RARITY[base.rarity]));
   el.querySelector('.name').style.setProperty('--nf', name.length > 18 ? 0.083 : name.length > 14 ? 0.094 : name.length > 11 ? 0.106 : 0.12);
   return el;
 }

@@ -359,13 +359,14 @@ function nextAct() {
 }
 
 /** Continue: process queued event outcomes, then return to `after` or the map. */
-export function proceed() {
+export function proceed() { step(); const r = G.run; if (r.undo && !['pick', 'offer'].includes(r.screen.type)) { delete r.undo; delete r.undoAt; save(); } }
+function step() {
   const r = G.run;
   if (r.queue.length) {
     const q = r.queue.shift();
     if (q.type === 'pick') {
       const opts = pickable(q.mode);
-      if (!opts.length) return proceed();
+      if (!opts.length) return step();
       r.screen = { type: 'pick', mode: q.mode, n: Math.min(q.n, opts.length) };
     } else if (q.type === 'spoils') r.screen = { type: 'reward', kind: 'find', items: q.items };
     else if (q.type === 'offer') r.screen = { type: 'offer', cards: q.cards };
@@ -403,16 +404,39 @@ export function applyPick(mode, uids) {
     }
   }
 }
+/** changes made while an event is still running are added to what its last page says you got */
+function tracked(fn) {
+  const r = G.run, t0 = tally(r);
+  fn();
+  if (r.undo) r.undoAt = (r.undoAt || 0) + 1;
+  if (r.after && r.after.type === 'event') r.after.got = (r.after.got || []).concat(gains(t0, r));
+}
+/** Leave a choice without making it. Nothing has been paid yet, or it is all given back. */
+export function canGoBack() { const s = G.run.screen; return !!(s.rest || s.shop || G.run.undo); }
+export function goBack() {
+  const r = G.run, s = r.screen;
+  if (s.rest) r.screen = { type: 'rest', done: false };
+  else if (s.shop) r.screen = s.shop;
+  else if (r.undo) G.run = JSON.parse(r.undo);
+  save();
+}
 export function confirmPick(uids) {
-  const s = G.run.screen;
-  applyPick(s.mode, uids);
-  if (s.shop) { G.run.screen = s.shop; save(); return; }
+  const r = G.run, s = r.screen;
+  if (s.shop) { // the gold changes hands only once a card is really burned
+    const rem = s.shop.stock.remove;
+    if (uids.length) {
+      if (!rem.used) { if (r.gold < rem.price) return; r.gold -= rem.price; rem.used = true; r.cnt.removes++; }
+      applyPick(s.mode, uids);
+    }
+    r.screen = s.shop; save(); return;
+  }
+  tracked(() => applyPick(s.mode, uids));
   if (s.rest) { G.run.screen = { type: 'rest', done: true }; save(); return; }
   proceed();
 }
 export function takeOffer(i) {
   const s = G.run.screen;
-  if (i >= 0 && s.cards[i]) addCard(s.cards[i]);
+  tracked(() => { if (i >= 0 && s.cards[i]) addCard(s.cards[i]); });
   proceed();
 }
 
@@ -465,7 +489,8 @@ function makeShop() {
 }
 export function buy(kind, i) {
   const r = G.run, st = r.screen.stock;
-  const it = kind === 'remove' ? st.remove : st[kind][i];
+  if (kind === 'remove') { if (st.remove.used) return false; r.screen = { type: 'pick', mode: 'remove', n: 1, shop: r.screen }; save(); return true; }
+  const it = st[kind][i];
   if (!it || it.sold || it.used || r.gold < it.price) return false;
   if (kind === 'draughts' && !canTakeDraught()) return false;
   r.gold -= it.price;
@@ -473,7 +498,6 @@ export function buy(kind, i) {
   else if (kind === 'relics') { gainRelic(it.id); it.sold = true; }
   else if (kind === 'equip') { equipItem(it.id); it.sold = true; }
   else if (kind === 'draughts') { r.draughts.push(it.id); it.sold = true; }
-  else if (kind === 'remove') { it.used = true; r.cnt.removes++; r.screen = { type: 'pick', mode: 'remove', n: 1, shop: r.screen }; }
   save();
   return true;
 }
@@ -532,13 +556,42 @@ export function eventApi() {
 export function chooseEvent(i) {
   const r = G.run, s = r.screen;
   const ev = R.event(s.id);
-  const page = ev.pages[s.page];
+  const page = eventPage(s);
   const ch = page.choices[i];
   if (!ch || (ch.cond && !ch.cond(r, eventApi()))) return;
+  delete r.undo; delete r.undoAt;
+  const t0 = tally(r), back = JSON.stringify(r);
   const next = ch.go(r, eventApi());
-  if (next && ev.pages[next]) r.after = { type: 'event', id: s.id, page: next };
+  const got = gains(t0, r), kinds = r.queue.map((q) => q.type);
+  if (next && ev.pages[next]) r.after = { type: 'event', id: s.id, page: next, got };
+  else if ((got.length || kinds.length) && !kinds.includes('fight')) r.after = { type: 'event', id: s.id, page: 'got', got };
   else r.after = null;
+  // a choice that opens a card picker can be backed out of until a card is picked
+  if (['pick', 'offer'].includes(kinds[0]) && !kinds.includes('fight')) r.undo = back;
   proceed();
+}
+const DONE = { text: 'It is done.', choices: [{ label: 'Continue', go() {} }] };
+export function eventPage(s) { return R.event(s.id).pages[s.page] || DONE; }
+
+// ---------- what a choice gave you ----------
+function tally(r) {
+  return { gold: r.gold, hp: r.hp, maxHp: r.maxHp, relics: r.relics.map((x) => x.id), draughts: r.draughts.slice(), deck: new Map(r.deck.map((c) => [c.u, { ...c }])), equip: Object.values(r.equip).filter(Boolean).map((x) => x.id) };
+}
+/** everything that changed since `a`, in the order worth reading */
+function gains(a, r) {
+  const out = [], now = tally(r);
+  const minus = (x, y) => { const left = y.slice(); return x.filter((v) => { const i = left.indexOf(v); if (i >= 0) { left.splice(i, 1); return false; } return true; }); };
+  for (const [k, t] of [['relics', 'relic'], ['equip', 'equip'], ['draughts', 'draught']]) {
+    for (const id of minus(now[k], a[k])) out.push({ t, id });
+    for (const id of minus(a[k], now[k])) out.push({ t, id, lost: 1 });
+  }
+  for (const [u, c] of now.deck) { const o = a.deck.get(u); if (!o) out.push({ t: 'card', c }); else if (c.up && !o.up) out.push({ t: 'card', c, up: 1 }); }
+  for (const [u, c] of a.deck) if (!now.deck.has(u)) out.push({ t: 'card', c, lost: 1 });
+  if (now.gold !== a.gold) out.push({ t: 'gold', n: now.gold - a.gold });
+  const dm = now.maxHp - a.maxHp, dh = now.hp - (dm > 0 ? a.hp + dm : Math.min(a.hp, now.maxHp));
+  if (dm) out.push({ t: 'maxHp', n: dm });
+  if (dh) out.push({ t: 'hp', n: dh });
+  return out;
 }
 
 export function deckSorted() {
