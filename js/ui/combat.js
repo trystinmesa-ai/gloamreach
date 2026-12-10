@@ -72,7 +72,7 @@ function buildStage() {
   const ground = window.innerHeight * 0.65;
   ui.feet = Math.round(Math.max(86, Math.min(r.height * 0.34, r.bottom - ground)));
   // Sable's Thralls stand in their own rank in front, so everyone else steps back to make room
-  if (G.run.char === 'gravecaller') ui.feet = Math.round(Math.max(ui.feet, Math.min(152, r.height * 0.45)));
+  if (G.run.char === 'gravecaller') ui.feet = Math.round(Math.max(ui.feet, Math.min(170, r.height * 0.45)));
   ui.els.field.style.setProperty('--feet', ui.feet + 'px');
 }
 
@@ -504,7 +504,7 @@ export async function act(fn, opt = {}) {
   } finally { ui.busy = false; ui.style = null; }
   if (b.pend) { ui.queue = []; update(); showPick(); return; }
   const res = Run.afterAction();
-  if (res === 'won') { ui.queue = []; update(); banner('Victory'); await sleep(900); ui.go(); return; }
+  if (res === 'won') { ui.queue = []; update(); banner(G.run.screen.type === 'victory' ? 'The Heart stops' : 'Victory'); await sleep(900); ui.go(); return; }
   if (res === 'lost') { ui.queue = []; update(); banner('Defeated'); await sleep(1300); ui.go(); return; }
   update();
   runQueued();
@@ -529,7 +529,7 @@ async function endTurn() {
     if (!b.isOver()) { ui.busy = false; update(); ui.busy = true; banner('Your Turn', 700); }
   } finally { ui.busy = false; ui.style = null; }
   const res = Run.afterAction();
-  if (res === 'won') { banner('Victory'); await sleep(900); ui.go(); return; }
+  if (res === 'won') { banner(G.run.screen.type === 'victory' ? 'The Heart stops' : 'Victory'); await sleep(900); ui.go(); return; }
   if (res === 'lost') { banner('Defeated'); await sleep(1300); ui.go(); return; }
   update();
   ui.queue = [];
@@ -673,6 +673,22 @@ function floatOn(el, text, cls) {
   ui.els.screen.append(f); setTimeout(() => f.remove(), 1000);
 }
 
+/** a boss does not just vanish: it cracks, shudders, and goes up in light */
+async function bossFalls(el, final) {
+  const n = final ? 7 : 4, spr = el.querySelector('.spr');
+  el.classList.add('falling');
+  for (let i = 0; i < n; i++) {
+    const t = ui.fx.at(spr), x = t.x + (Math.random() - 0.5) * t.w * 0.5, y = t.y + (Math.random() - 0.5) * t.h * 0.5;
+    ui.fx.burst(x, y, RAMPS.glowY, 22, 0.24, 620); ui.fx.ring(x, y, 60 + i * 12, RAMPS.glowY, 320); pulse(el, 'hitflash', 160);
+    await sleep(final ? 230 : 170);
+  }
+  const t = ui.fx.at(spr);
+  ui.fx.burst(t.x, t.y, RAMPS.glowY, 90, 0.5, 1200, 0.0003); ui.fx.ring(t.x, t.y, 260, RAMPS.glowY, 620);
+  const w = h('div', { class: 'whiteout' + (final ? ' dawn' : '') }); document.body.append(w); setTimeout(() => w.remove(), T_(final ? 2600 : 900));
+  await sleep(final ? 500 : 160);
+  el.classList.remove('falling');
+}
+
 async function playFx(list) {
   const b = ui.b;
   let hpChanged = false;
@@ -707,7 +723,7 @@ async function playFx(list) {
         if (fx.n > 0 && R.has('status', fx.id)) { const sd = R.status(fx.id); stamp(fx.uid, sd.icon, sd.kind === 'debuff'); if (sd.kind === 'buff' && fx.uid !== 'p' && !ui.style && posOf(fx.uid)) ui.fx.aura(posOf(fx.uid), RAMPS.glowR, false); }
         await sleep(40); break;
       }
-      case 'die': { if (!fx.uid) { if (G.run.char === 'diviner' && posOf('p')) ui.fx.roll(posOf('p'), 1); renderMech(); await sleep(60); break; } if (ui.fx && fx.uid !== 'p' && sprOf(fx.uid)) { const t = ui.fx.at(sprOf(fx.uid)); ui.fx.burst(t.x, t.y, [RAMPS.ash[1], RAMPS.ash[3], RAMPS.bone[3]], 34, 0.16, 700, 0.0005); } const el = entEl(fx.uid); if (el && fx.uid !== 'p') { el.classList.add('dead'); } await sleep(200); break; }
+      case 'die': { if (!fx.uid) { if (G.run.char === 'diviner' && posOf('p')) ui.fx.roll(posOf('p'), 1); renderMech(); await sleep(60); break; } if (ui.fx && fx.uid !== 'p' && sprOf(fx.uid)) { const t = ui.fx.at(sprOf(fx.uid)); ui.fx.burst(t.x, t.y, [RAMPS.ash[1], RAMPS.ash[3], RAMPS.bone[3]], 34, 0.16, 700, 0.0005); } const el = entEl(fx.uid); if (el && fx.uid !== 'p') { const de = b.ent(fx.uid) || b.s.foes.find((f) => f.uid === fx.uid); if (de && R.foe(de.id).tier === 'boss' && ui.fx) await bossFalls(el, R.foe(de.id).final); el.classList.add('dead'); } await sleep(200); break; }
       case 'lunge': { const el = entEl(fx.uid); pulse(el, 'lunge-l', 360); await sleep(170); break; }
       case 'foeAct': {
         ui.style = null; ui.foe = { uid: fx.uid, move: fx.move };
@@ -720,7 +736,7 @@ async function playFx(list) {
       case 'energy': pulse(ui.els.energy, 'pulse'); ui.els.energy.innerHTML = `<b>${fx.energy}</b><small>/${b.s.baseEnergy}</small>`; if (fx.n > 0 && posOf('p')) ui.fx.charge(posOf('p')); break;
       case 'bell': { const r = h('div', { class: 'ring' }); ui.els.field.append(r); setTimeout(() => r.remove(), 650); floatAt('p', 'BONG', 'txt'); await sleep(260); break; }
       case 'text': floatAt(fx.uid, fx.msg, 'txt'); await sleep(200); break;
-      case 'phase': banner(fx.msg, 1600); await sleep(1200); break;
+      case 'phase': { const el = entEl(fx.uid), ent = b.ent(fx.uid), t = posOf(fx.uid); banner(fx.msg, 1800); if (el && t) { pulse(el, 'shake', 400); for (let i = 0; i < 3; i++) { ui.fx.burst(t.x, t.y, RAMPS.glowR, 34, 0.3, 800); ui.fx.ring(t.x, t.y, 120 + i * 40, RAMPS.glowR, 460); await sleep(300); } el.classList.add('raging'); if (ent) setHp(el, ent.hp, ent.maxHp, ent.block); } await sleep(700); break; }
       case 'relic': flashRelic(fx.id); break;
       case 'summon': { const rec = addThrall(fx.t || { id: fx.id, k: fx.k, atk: 0, hp: 0, max: 0 }); rec.el.classList.add('rising'); if (ui.fx) ui.fx.rise(ui.fx.at(rec.el)); await sleep(190); break; }
       case 'thrallHit': {
@@ -777,6 +793,9 @@ function showPick() {
   const skip = req.optional ? h('button', { class: 'btn ghost', onclick: () => { closeModal(); act(() => { b.answer([]); return true; }); } }, 'Skip') : null;
   sheet(req.prompt || 'Choose a card', grid, { noClose: true, footer: [skip, confirm] });
 }
+
+// an info sheet can open over a pick; when it closes, the pick must come back or the fight is stuck
+window.addEventListener('gloam:closed', () => queueMicrotask(() => { if (combatActive() && ui.b.pend && !ui.busy && !document.querySelector('#modal.open')) showPick(); }));
 
 // draught use from topbar (called by overlays)
 export function useDraughtInCombat(i) {

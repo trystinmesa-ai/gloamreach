@@ -33,7 +33,7 @@ export function openModal(el) {
   m.append(el);
   m.classList.add('open');
 }
-export function closeModal() { const m = modalRoot(); m.innerHTML = ''; m.classList.remove('open'); }
+export function closeModal() { const m = modalRoot(); m.innerHTML = ''; m.classList.remove('open'); window.dispatchEvent(new Event('gloam:closed')); }
 export function sheet(title, body, opts = {}) {
   const el = h('div', { class: 'sheet' + (body.classList?.contains('info') && !opts.footer ? ' dialog' : '') },
     h('div', { class: 'sheet-head' }, h('h2', null, title), opts.right || null, opts.noClose ? null : h('button', { class: 'btn small', onclick: () => { closeModal(); opts.onClose && opts.onClose(); } }, 'Close')),

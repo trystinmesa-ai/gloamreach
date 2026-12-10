@@ -22,6 +22,7 @@ export async function run(opts = {}) {
     const key = t + JSON.stringify(r.screen).length + (G.battle ? G.battle.s.turn + ':' + G.battle.s.hand.length + ':' + G.battle.s.energy : '');
     if (key === lastScreen) { if (++same > 200) { errors.push('stuck on ' + t); break; } } else { same = 0; lastScreen = key; }
     if (opts.god && r.maxHp < 999) { r.maxHp = 999; r.hp = 999; if (G.battle) { G.battle.s.p.maxHp = 999; G.battle.s.p.hp = 999; } }
+    if (opts.god && G.battle && G.battle.s.p.hp < 500) { r.hp = 999; G.battle.s.p.hp = 999; G.battle.s.p.maxHp = 999; }
     if (t === 'death' || t === 'victory') { log.push(t); break; }
     if (t === 'actIntro') btn('Enter')?.click() || btn('Descend')?.click();
     else if (t === 'map') { const n = $$('.node.avail'); if (n.length) n[Math.floor(Math.random() * n.length)].click(); }
@@ -36,7 +37,7 @@ export async function run(opts = {}) {
   }
   return { result: log.at(-1), floors: G.run && G.run.stats.floors, act: G.run && G.run.act, steps, seen, errors };
 }
-async function handleModal() {
+export async function handleModal() {
   const m = $('#modal');
   const cards = m.querySelectorAll('.cardpick .card, .grid .card');
   if (m.querySelector('.cardpick')) { cards[0].click(); await sleep(20); (btn('Take', m) || btn('Skip', m)).click(); return; }
@@ -50,6 +51,7 @@ async function handleModal() {
 async function combatStep(G) {
   const b = G.battle;
   if (!b || b.s.phase !== 'player') return;
+  if (b.s.turn > 12 && !b.pend) { const C = await import('/js/ui/combat.js'); await C.act(() => { for (const f of [...b.foes]) b.attack(b.p, f, 9999); return true; }); return; } // the immortal bot must not stall forever
   const cards = $$('.hand .card.playable');
   if (!cards.length) { btn('End Turn')?.click(); await sleep(60); return; }
   const el = cards[Math.floor(Math.random() * cards.length)];

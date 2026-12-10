@@ -167,7 +167,7 @@ function onWin() {
   items.push({ t: 'gold', n: goldAmt(goldN) });
   if (kind !== 'boss' || !ACTS[r.act - 1].final) items.push({ t: 'cards', options: cardChoices(kind) });
   if (kind === 'elite') {
-    if (rng.chance(r.rng.reward, 0.3)) items.push({ t: 'equip', id: randomEquipId() });
+    if (!r.screen.event && rng.chance(r.rng.reward, 0.3)) items.push({ t: 'equip', id: randomEquipId() });
     else items.push({ t: 'relic', id: randomRelicId(rng.weighted(r.rng.reward, [['common', 50], ['uncommon', 33], ['rare', 17]])) });
     if (r.omens.includes('elite_hunt')) items.push({ t: 'relic', id: randomRelicId('common') });
   }

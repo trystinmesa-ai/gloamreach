@@ -1,8 +1,8 @@
 // Cache-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'gloam-v0.11.1';
+const VERSION = 'gloam-v0.11.2';
 const FONT_CACHE = 'gloam-fonts';
 // Artwork is large and rarely changes: it has its own cache, filled on first use. Bump when any file in assets/ changes.
-const ART_CACHE = 'gloam-art-2';
+const ART_CACHE = 'gloam-art-3';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',

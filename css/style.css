@@ -460,3 +460,11 @@ b { font-weight: 800; }
 .vault > .chest, .vault > .chestbox { margin-left: 12%; margin-bottom: 8%; } .vault .found, .vault .rays { left: 56%; } .vault-hero { bottom: 2%; left: -3%; } .quip { white-space: normal; max-width: 86%; width: max-content; }
 .cs-row.burn .cs-card { padding: 30px; margin: -30px; }
 .samescreen .screen, .samescreen .rs-hero, .samescreen .vault-hero, .samescreen .chestbox ~ * { animation: none; }
+
+/* bosses go out with a light */
+.foe.falling > .spr { animation: bossShake .16s linear infinite; } @keyframes bossShake { 0%, 100% { transform: none; filter: brightness(1); } 30% { transform: translate(-4px, 2px); filter: brightness(1.9); } 70% { transform: translate(4px, -2px); } }
+.foe.raging > .spr { animation: rage 1.1s ease-in-out infinite; } @keyframes rage { 50% { filter: brightness(1.35) saturate(1.4) drop-shadow(0 0 16px #ff3a1a); } }
+.whiteout { position: fixed; inset: 0; z-index: 80; pointer-events: none; background: radial-gradient(circle at 64% 42%, #fff, #ffe9b0 40%, #ffc85acc); animation: whiteOut .9s ease-out forwards; } .whiteout.dawn { animation: whiteOutD 2.6s ease-in-out forwards; }
+@keyframes whiteOut { 0% { opacity: .85; } 100% { opacity: 0; } } @keyframes whiteOutD { 0% { opacity: 0; } 22%, 62% { opacity: 1; } 100% { opacity: 0; } }
+.bd-shade.dawnlit { background: linear-gradient(rgba(20,10,20,.62), rgba(20,10,10,.1) 26%, rgba(4,2,2,0) 56%, rgba(8,4,2,.8) 84%); }
+.end:not(.won) .endscene { padding-bottom: 54px; }

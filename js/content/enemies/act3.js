@@ -8,7 +8,7 @@ R.add('status', [
   { id: 'herald', name: 'Proclamation', kind: 'debuff', icon: 'exposed', desc: () => 'The first card you play each turn costs 1 more.',
     mods: { cost(g, v, d, l) { return g.s.cnt.turnCards === 0 && g.s.phase === 'player' ? v + 1 : v; } } },
   { id: 'reassemble', name: 'Reassemble', kind: 'buff', icon: 'skull', desc: () => 'Rises once at half HP when killed.' },
-  { id: 'heartbeat', name: 'Heartbeat', kind: 'buff', icon: 'heart', desc: (n) => `Gains ${n} Might at the end of each of its turns.`,
+  { id: 'heartbeat', name: 'Heartbeat', kind: 'buff', icon: 'heart', desc: () => 'Gains 1 Might at the end of each of its turns.',
     hooks: { turnEnd(g, d, l) { if (d.who === l.owner) g.apply(null, l.owner, 'might', 1); } } },
 ]);
 

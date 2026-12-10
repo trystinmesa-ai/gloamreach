@@ -18,6 +18,7 @@ const LIFE = {
   crown_c: { motes: M('#ff9a3a', '#ffd070', 16, -0.5), mist: '#5a241a', fall: 'ash' },
   heart: { motes: M('#ff6a7a', '#ffb0a0', 18, -0.4), mist: '#5a1428', beat: true },
   title: { motes: M('#ffc86a', '#ffe0a0', 16, -0.5), mist: '#3c4454', fly: 'bat', sky: [0.18, 0.34], eyes: [[0.05, 0.43], [0.95, 0.42]] },
+  dawn: { motes: M('#fff0b0', '#ffd070', 26, -0.35), mist: '#e8b070', fall: 'leaf', fly: 'crow', sky: [0.08, 0.26] },
   shop: { motes: M('#ffd88a', '#ffb050', 14, -0.15), blink: [[0.474, 0.216], [0.535, 0.216]] },
   rest: { motes: M('#ffb04a', '#ffd88a', 18, -0.7), mist: '#2c3c50', fall: 'leaf', eyes: [[0.08, 0.46], [0.34, 0.475], [0.88, 0.46], [0.62, 0.45]] },
   rest_cloister: { motes: M('#ffb04a', '#a8dcff', 18, -0.6), mist: '#34587a', fall: 'drip' },

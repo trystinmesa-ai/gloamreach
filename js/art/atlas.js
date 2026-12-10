@@ -20,7 +20,7 @@ export const SPRITES = {
 export const ICONS = 'blade dagger halberd slash shield eye scythe skull bell flame wind rock dice mirror sun drop thorns moth lantern wisp rat hand coin hourglass root mushroom chain heart crown jar ring feather bone candle wave fist scales spiral leaf door book star flask_r vial_r flask_g vial_g flask_b vial_b flask_y vial_y flask_v vial_v flask_p vial_p armor rune sickle spade doll acorn map compass boot purse censer beads tooth idol cloak helm moon reed seal pack wheel halo shard ribs needle rosary cards n_fight n_elite n_event n_rest n_shop n_treasure n_shrine n_boss n_heal n_hone'.split(' ');
 export const SCENES = ['mirewood', 'cloister', 'crown', 'heart', 'title', 'shop', 'rest', 'crypt'];
 // other paintings, fetched when first needed
-export const MORE_SCENES = ['mirewood_b', 'mirewood_c', 'cloister_b', 'cloister_c', 'crown_b', 'crown_c', 'rest_cloister', 'rest_crown', 'vault_mire', 'vault_crown'];
+export const MORE_SCENES = ['mirewood_b', 'mirewood_c', 'cloister_b', 'cloister_c', 'crown_b', 'crown_c', 'rest_cloister', 'rest_crown', 'vault_mire', 'vault_crown', 'dawn'];
 // where each painting's lamps and fires are: [x, y (0..1 from the top), colour, size]
 export const LAMPS = {
   mirewood: [[0.18,0.342,"#ffa63a",0.135],[0.384,0.307,"#ffa63a",0.11],[0.775,0.317,"#ffa63a",0.123],[0.621,0.3,"#ffa63a",0.097],[0.549,0.492,"#ffa63a",0.08],[0.143,0.577,"#50e070",0.09],[0.872,0.568,"#50e070",0.08]],
@@ -40,5 +40,6 @@ export const LAMPS = {
   rest_cloister: [[0.217,0.333,"#ffa63a",0.11],[0.576,0.318,"#ffa63a",0.08],[0.17,0.585,"#ffb050",0.11]],
   rest_crown: [[0.205,0.369,"#ffa63a",0.125],[0.45,0.43,"#ff7a28",0.1]],
   vault_mire: [[0.5,0.41,"#80ff90",0.24],[0.201,0.403,"#ffb050",0.12],[0.784,0.382,"#ffb050",0.12],[0.15,0.58,"#70ff90",0.1],[0.5,0.53,"#ffc860",0.2]],
+  dawn: [[0.5,0.4,"#ffe08a",0.3]],
   vault_crown: [[0.5,0.41,"#ffc860",0.2],[0.179,0.45,"#ff9a30",0.15],[0.814,0.45,"#ff9a30",0.14],[0.5,0.54,"#ffb040",0.22]],
 };

@@ -12,7 +12,7 @@ import { renderCombat } from './ui/combat.js';
 import * as S from './ui/screens.js';
 import * as Cloud from './core/cloud.js';
 
-export const VERSION = '0.11.1';
+export const VERSION = '0.11.2';
 window.__VERSION = VERSION;
 
 const app = document.getElementById('app');
@@ -47,7 +47,7 @@ function BACKDROP(type, act, r) {
     case 'shop': return ['shop', parseFloat(getComputedStyle(app).paddingTop) > 40 ? { shift: 9, zoom: 1.18 } : {}]; // on notched phones the merchant stands lower, clear of the top bar
     case 'rest': return [CAMP[act], { mode: 'menu' }];
     case 'treasure': return [VAULT[act], { mode: 'menu' }];
-    case 'victory': return ['title', { mode: 'menu' }];
+    case 'victory': return ['dawn', { mode: 'dawnlit' }];
     case 'event': return [roomOf(act, r), { mode: 'event', shift: -11, zoom: 1.25 }];
     case 'reward': return [roomOf(act, r), { mode: 'dim', shift: -15, zoom: 1.32 }];
     case 'actIntro': return [act, { mode: 'menu' }];
