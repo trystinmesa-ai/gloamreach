@@ -71,16 +71,21 @@ R.add('char', [{
   starter: ['grave_strike', 'grave_strike', 'grave_strike', 'grave_strike', 'bone_ward', 'bone_ward', 'bone_ward', 'bone_ward', 'raise_dead', 'offering'],
   relic: 'grave_lantern',
   unlock: { text: 'Defeat an Act I boss.', key: 'act1boss' },
-  passive: { name: 'Thralls', text: 'Up to 4 [Thrall]s. At end of turn they attack the marked enemy. Enemy attacks hit your front Thrall before you.' },
+  passive: { name: 'Thralls', text: 'Up to 4 [Thrall]s. At end of turn they attack the marked enemy. Enemy attacks cut through your Thralls front to back before they reach you.' },
   setup(g) { g.p.mech = { thralls: [], graves: [], n: 0 }; },
+  // a blow runs down the line: the front Thrall takes what it can, the next takes what is left, and only then Sable
   absorb(g, dmg) {
-    const t = thralls(g)[0];
-    if (!t || dmg <= 0) return dmg;
-    const take = Math.min(t.hp, dmg);
-    t.hp -= take;
-    g.fx('thrallHit', { id: t.id, n: take, hp: t.hp });
-    if (t.hp <= 0) kill(g, t, false);
-    return dmg - take;
+    let spill = false;
+    for (let guard = 0; dmg > 0 && guard < 20; guard++) {
+      const t = thralls(g)[0];
+      if (!t || g.isOver()) break;
+      const take = Math.min(t.hp, dmg);
+      t.hp -= take; dmg -= take;
+      g.fx('thrallHit', { id: t.id, n: take, hp: t.hp, spill });
+      spill = true;
+      if (t.hp <= 0) kill(g, t, false);
+    }
+    return g.isOver() ? 0 : dmg;
   },
   hooks: {
     turnEnd(g, d) { if (d.who === g.p) thrallsAttack(g); },

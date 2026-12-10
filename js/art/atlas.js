@@ -19,3 +19,26 @@ export const SPRITES = {
 // cells of assets/sprites/icons.webp, 10 per row
 export const ICONS = 'blade dagger halberd slash shield eye scythe skull bell flame wind rock dice mirror sun drop thorns moth lantern wisp rat hand coin hourglass root mushroom chain heart crown jar ring feather bone candle wave fist scales spiral leaf door book star flask_r vial_r flask_g vial_g flask_b vial_b flask_y vial_y flask_v vial_v flask_p vial_p armor rune sickle spade doll acorn map compass boot purse censer beads tooth idol cloak helm moon reed seal pack wheel halo shard ribs needle rosary cards n_fight n_elite n_event n_rest n_shop n_treasure n_shrine n_boss n_heal n_hone'.split(' ');
 export const SCENES = ['mirewood', 'cloister', 'crown', 'heart', 'title', 'shop', 'rest', 'crypt'];
+// other paintings, fetched when first needed
+export const MORE_SCENES = ['mirewood_b', 'mirewood_c', 'cloister_b', 'cloister_c', 'crown_b', 'crown_c', 'rest_cloister', 'rest_crown', 'vault_mire', 'vault_crown'];
+// where each painting's lamps and fires are: [x, y (0..1 from the top), colour, size]
+export const LAMPS = {
+  mirewood: [[0.18,0.342,"#ffa63a",0.135],[0.384,0.307,"#ffa63a",0.11],[0.775,0.317,"#ffa63a",0.123],[0.621,0.3,"#ffa63a",0.097],[0.549,0.492,"#ffa63a",0.08],[0.143,0.577,"#50e070",0.09],[0.872,0.568,"#50e070",0.08]],
+  cloister: [[0.5,0.378,"#4fc8ff",0.228],[0.299,0.303,"#ffb050",0.11],[0.701,0.311,"#ffb050",0.11],[0.166,0.553,"#ffb050",0.117],[0.823,0.545,"#ffb050",0.106]],
+  crown: [[0.163,0.454,"#ff8a28",0.176],[0.821,0.456,"#ff8a28",0.158],[0.359,0.47,"#ff8a28",0.088],[0.641,0.47,"#ff8a28",0.088]],
+  heart: [[0.5,0.392,"#ff4838",0.3],[0.132,0.537,"#ffb040",0.132],[0.845,0.521,"#ffb040",0.12],[0.221,0.359,"#ff4858",0.11],[0.76,0.329,"#ff4858",0.103]],
+  title: [[0.16,0.324,"#ffa63a",0.149],[0.834,0.34,"#ffa63a",0.147],[0.5,0.413,"#ffb050",0.089]],
+  shop: [[0.156,0.19,"#ffb040",0.16],[0.844,0.19,"#ffb040",0.16],[0.71,0.33,"#ffb040",0.1],[0.257,0.33,"#ffb040",0.1]],
+  rest: [[0.209,0.344,"#ffa63a",0.139]],
+  crypt: [[0.5,0.43,"#ffc860",0.2],[0.12,0.545,"#ffb050",0.13],[0.88,0.545,"#ffb050",0.13],[0.217,0.333,"#ffb050",0.1],[0.783,0.333,"#ffb050",0.1]],
+  mirewood_b: [[0.408,0.428,"#70ffa0",0.088],[0.592,0.428,"#70ffa0",0.088],[0.774,0.5,"#ffa63a",0.13],[0.108,0.57,"#70ffa0",0.1],[0.885,0.577,"#ffa63a",0.1]],
+  mirewood_c: [[0.5,0.46,"#a8ff60",0.2],[0.445,0.387,"#d8ff90",0.05],[0.553,0.387,"#d8ff90",0.05],[0.17,0.54,"#50ffb0",0.11],[0.75,0.51,"#50ffb0",0.09]],
+  cloister_b: [[0.39,0.275,"#ffb050",0.08],[0.61,0.275,"#ffb050",0.08],[0.5,0.42,"#60d0ff",0.2],[0.13,0.53,"#ffb050",0.1],[0.86,0.53,"#ffb050",0.1],[0.27,0.415,"#ffb050",0.06],[0.67,0.4,"#ffb050",0.06]],
+  cloister_c: [[0.5,0.42,"#50c8ff",0.2],[0.16,0.565,"#ffb050",0.115],[0.87,0.565,"#ffb050",0.11]],
+  crown_b: [[0.149,0.449,"#ff8a28",0.183],[0.823,0.452,"#ff8a28",0.16],[0.5,0.475,"#ff6a20",0.2],[0.48,0.4,"#ff7a28",0.189]],
+  crown_c: [[0.5,0.359,"#ff6030",0.22],[0.324,0.455,"#ff9a30",0.117],[0.676,0.455,"#ff9a30",0.117],[0.209,0.45,"#ff9a30",0.122],[0.823,0.45,"#ff9a30",0.116],[0.5,0.3,"#ffb050",0.12]],
+  rest_cloister: [[0.217,0.333,"#ffa63a",0.11],[0.576,0.318,"#ffa63a",0.08],[0.17,0.585,"#ffb050",0.11]],
+  rest_crown: [[0.205,0.369,"#ffa63a",0.125],[0.45,0.43,"#ff7a28",0.1]],
+  vault_mire: [[0.5,0.41,"#80ff90",0.24],[0.201,0.403,"#ffb050",0.12],[0.784,0.382,"#ffb050",0.12],[0.15,0.58,"#70ff90",0.1],[0.5,0.53,"#ffc860",0.2]],
+  vault_crown: [[0.5,0.41,"#ffc860",0.2],[0.179,0.45,"#ff9a30",0.15],[0.814,0.45,"#ff9a30",0.14],[0.5,0.54,"#ffb040",0.22]],
+};

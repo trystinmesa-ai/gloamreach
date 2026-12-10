@@ -7,7 +7,9 @@ import * as Run from '../run/run.js';
 import { R, cardDef } from '../engine/registry.js';
 import { richText } from '../engine/text.js';
 import { sprite, spriteSize, icon, itemIcon, nodeIcon, glyph, sceneUrl } from '../art/ink.js';
-import { hrand } from '../art/px.js';
+import { hrand, RAMPS } from '../art/px.js';
+import { FxLayer } from './fx.js';
+import { juice, cardScene } from './juice.js';
 import { ACTS, VIGILS, OMENS } from '../content/acts.js';
 import { CHAR_ORDER, charUnlocked, maxVigil, omensUnlocked, bondTier, getMeta, BOND_XP } from '../core/meta.js';
 
@@ -140,7 +142,7 @@ export function renderMap(root, go) {
   const colW = (W - 24) / 7;
   const pos = (n) => {
     const j = hrand(`${r.seed}:${r.act}:${n.r},${n.c}`);
-    const jx = map.final ? 0 : (j() - 0.5) * colW * 0.1, jy = map.final ? 0 : (j() - 0.5) * 20;
+    const jx = map.final ? 0 : (j() - 0.5) * colW * 0.06, jy = map.final ? 0 : (j() - 0.5) * 14;
     return { x: 12 + colW * (n.c + 0.5) + jx, y: H - PADB - n.r * ROWH + jy };
   };
   const bossPos = { x: W / 2, y: H - PADB - (map.rows - 1) * ROWH - BOSSH };
@@ -161,7 +163,7 @@ export function renderMap(root, go) {
     for (const c of n.next) { const m = map.nodes[`${n.r + 1},${c}`]; if (m) trail(pos(n), pos(m), visited.has(`${n.r},${n.c}`) && visited.has(`${m.r},${c}`) ? 'walked' : here ? 'next' : '', `${n.r},${n.c}>${c}`); }
     if (n.r === map.rows - 1) trail(pos(n), bossPos, here ? 'next' : '', `${n.c}>b`);
   }
-  inner.append(svg);
+  inner.append(svg, h('div', { class: 'mapmist' }), h('div', { class: 'mapmist two' }));
   for (const n of nodes) {
     const p = pos(n), k = `${n.r},${n.c}`;
     const el = h('button', { class: 'node ' + n.type + (visited.has(k) ? ' done' : '') + (k === curKey ? ' cur' : '') + (isAvail(n) ? ' avail' : ''), style: { left: p.x + 'px', top: p.y + 'px' }, 'aria-label': NODE_NAME[n.type] },
@@ -174,15 +176,33 @@ export function renderMap(root, go) {
   const bossEl = h('button', { class: 'node boss' + (isAvail(bossNode) ? ' avail' : ''), style: { left: bossPos.x + 'px', top: bossPos.y + 'px' }, 'aria-label': 'Boss' }, h('div', { class: 'lair' }, sprite(r.bossId, 116 / (Math.max(bs.h, bs.w) * bs.k))));
   bossEl.addEventListener('click', () => tapNode(bossNode));
   inner.append(bossEl, h('div', { class: 'bossname', style: { left: bossPos.x + 'px', top: bossPos.y + 62 + 'px' } }, R.foe(r.bossId).name));
+  let moving = false;
   function tapNode(n) {
     if (!isAvail(n)) {
       if (n.boss) toast(`${R.foe(r.bossId).name} waits at the end of the act.`);
       else toast(NODE_NAME[n.type] + (visited.has(`${n.r},${n.c}`) ? ' (visited)' : ': not reachable yet'));
       return;
     }
-    r.visited = [...visited, ...(n.boss ? [] : [`${n.r},${n.c}`])];
-    Run.enterNode(n);
-    go();
+    if (moving) return;
+    const enter = () => { r.visited = [...visited, ...(n.boss ? [] : [`${n.r},${n.c}`])]; Run.enterNode(n); go(); };
+    if ((window.__speed || 1) <= 0.05) { enter(); return; }
+    // your wanderer walks the path, then the dark closes over the place they reached
+    moving = true;
+    const to = n.boss ? bossPos : pos(n), me = inner.querySelector('.node .me'), k = window.__speed || 1;
+    const from = curKey ? pos(map.nodes[curKey]) : { x: to.x - 20, y: H - 4 };
+    if (me) me.remove();
+    const left = to.x < from.x - 4, w = h('div', { class: 'walkman', style: { left: from.x + 'px', top: from.y + 'px' } }, fit(r.char, 62, '', { flip: left }));
+    inner.append(w);
+    const steps = 4, dx = to.x - from.x, dy = to.y - from.y, fr = [];
+    for (let i = 0; i <= steps * 2; i++) { const t = i / (steps * 2); fr.push({ transform: `translate(${dx * t}px, ${dy * t - (i % 2) * 9}px) rotate(${i % 2 ? (i % 4 === 1 ? 4 : -4) : 0}deg)` }); }
+    w.animate(fr, { duration: 620 * k, fill: 'both', easing: 'ease-in-out' });
+    scroller.scrollTo({ top: Math.max(0, to.y - scroller.clientHeight * 0.55), behavior: 'smooth' });
+    setTimeout(() => {
+      if (!inner.isConnected) return;
+      const mr = inner.getBoundingClientRect(), el = h('div', { class: 'iris close' }, h('i', { style: { left: mr.left + to.x + 'px', top: mr.top + to.y + 'px' } }));
+      document.body.append(el);
+      setTimeout(() => { el.remove(); if (inner.isConnected) enter(); }, 400 * k);
+    }, 660 * k);
   }
   const scroller = h('div', { class: 'map' }, inner);
   const legend = h('div', { class: 'maplegend' }, ['fight', 'elite', 'event', 'rest', 'shop', 'treasure'].map((t) => h('span', null, nodeIcon(t), NODE_NAME[t])));
@@ -206,7 +226,7 @@ export function renderReward(root, go) {
     else if (it.t === 'draught') { const d = R.draught(it.id); ic = itemIcon('draught', it.id, d.art); label = d.name; sub = Run.canTakeDraught() ? 'Draught' : 'Draught (slots full)'; desc = d.text; }
     else if (it.t === 'bossRelic') { ic = icon('crown'); label = 'Boss relic'; sub = 'Choose 1 of 3'; cls = 'rare'; }
     const el = h('button', { class: 'reward ' + cls + (it.taken ? ' taken' : '') }, socket(ic, cls), h('div', { class: 'rtext' }, h('b', null, label), sub ? h('small', null, sub) : null, desc ? h('span', { class: 'rdesc', html: richText(desc) }) : null), it.taken ? glyph('check') : glyph('fwd'));
-    el.addEventListener('click', () => onReward(i, go));
+    el.addEventListener('click', () => onReward(i, go, el));
     list.append(el);
   });
   stagger([...list.children]);
@@ -220,24 +240,23 @@ export function renderReward(root, go) {
     h('div', { class: 'spoils' }, h('div', { class: 'rays' }), standing(G.run.char, 178, 'sp-hero'), standing(s.kind === 'normal' ? 'loot' : 'chest_open', s.kind === 'normal' ? 104 : 148, 'sp-loot')),
     h('div', { class: 'panel grow reward-panel' }, h('div', { class: 'scroll' }, list)), h('div', { class: 'bottombar' }, leave)));
 }
-function onReward(i, go) {
+function onReward(i, go, el) {
   const s = G.run.screen, it = s.items[i];
-  if (it.t === 'cards') return cardChoice(it.options, (k) => { Run.claim(i, k); go(); }, 'Choose a card');
-  if (it.t === 'bossRelic') return relicChoice(it.options, (k) => { Run.claim(i, k); go(); });
+  if (it.t === 'cards') return cardChoice(it.options, (k) => juice(null, () => { Run.claim(i, k); go(); }), 'Choose a card');
+  if (it.t === 'bossRelic') return relicChoice(it.options, (k) => juice(null, () => { Run.claim(i, k); go(); }));
   if (it.t === 'draught' && !Run.canTakeDraught()) { toast('Draught slots full. Tap a draught at the top to discard one.'); return; }
   if (it.t === 'equip' && G.run.equip[R.equip(it.id).slot]) {
     sheet('Replace equipment?', h('div', null, itemInfo('equip', it.id), h('p', { class: 'center dim' }, 'Replaces:'), itemInfo('equip', G.run.equip[R.equip(it.id).slot].id)), {
-      footer: [h('button', { class: 'btn ghost', onclick: () => closeModal() }, 'Keep old'), h('button', { class: 'btn gold', onclick: () => { closeModal(); Run.claim(i); go(); } }, 'Equip new')],
+      footer: [h('button', { class: 'btn ghost', onclick: () => closeModal() }, 'Keep old'), h('button', { class: 'btn gold', onclick: () => { closeModal(); juice(el, () => { Run.claim(i); go(); }); } }, 'Equip new')],
     });
     return;
   }
   if (it.t === 'relic' || it.t === 'equip' || it.t === 'draught') {
     const name = it.t === 'relic' ? R.relic(it.id).name : it.t === 'equip' ? R.equip(it.id).name : R.draught(it.id).name;
-    Run.claim(i); toast(`Took ${name}`); go();
+    juice(el, () => { Run.claim(i); go(); }); toast(`Took ${name}`);
     return;
   }
-  Run.claim(i);
-  go();
+  juice(el, () => { Run.claim(i); go(); });
 }
 /** Full-screen card pick: the options in a row, the chosen one shown large below. */
 function cardChoice(cards, onPick, title, opts = {}) {
@@ -272,27 +291,41 @@ function relicChoice(ids, onPick) {
 }
 
 // ================= shop =================
+// the moth who keeps the shop has opinions
+const LINES = {
+  hello: ['Everything is for sale. Especially you.', 'Mind the candles. They are mine.', 'You smell of lamp oil. Lovely.', 'Gold first. Questions never.', 'Ah, a customer with a pulse!'],
+  chat: ['Moths do not bite. Mostly.', 'I knew the sun. Dreadful tipper.', 'No refunds. No returns. No ghosts.', 'Touch my wings and I double the price.', 'Was the dark always this thick?', 'Buy something. The shelf is lonely.'],
+  buy: ['A fine choice. Truly. No, truly.', 'It was cursed anyway.', 'Pleasure robbing you.', 'Use it before it uses you.', 'Oh, I will miss that one.'],
+  burn: ['Ashes to ashes. Smells divine.', 'I do love a little fire.'],
+  poor: ['That is not enough gold, dear.', 'I do not take buttons.', 'Come back heavier.'],
+};
+let shopSays = '', shopFor = '';
+const pickLine = (k) => { const l = LINES[k].filter((x) => x !== shopSays); return l[Math.floor(Math.random() * l.length)]; };
 export function renderShop(root, go) {
   const st = G.run.screen.stock, gold = G.run.gold;
+  if (!shopSays || shopFor !== `${G.run.seed}:${G.run.stats.floors}`) { shopSays = pickLine('hello'); shopFor = `${G.run.seed}:${G.run.stats.floors}`; }
+  const quip = h('div', { class: 'quip' }, shopSays);
+  const say = (t) => { shopSays = t; quip.textContent = t; quip.classList.remove('again'); void quip.offsetWidth; quip.classList.add('again'); };
   const price = (it) => h('div', { class: 'price' + (gold < it.price ? ' cant' : '') + (it.sale ? ' sale' : '') }, glyph('coin'), it.price);
-  const tryBuy = (kind, i, name) => {
+  const tryBuy = (kind, i, name, from) => {
     const it = kind === 'remove' ? st.remove : st[kind][i];
-    if (G.run.gold < it.price) { toast('Not enough gold.'); return; }
+    if (G.run.gold < it.price) { toast('Not enough gold.'); say(pickLine('poor')); return; }
     if (kind === 'draughts' && !Run.canTakeDraught()) { toast('Draught slots full.'); return; }
-    if (Run.buy(kind, i)) { if (name) toast(`Bought ${name}.`); go(); }
+    let ok = false;
+    juice(from, () => { ok = Run.buy(kind, i); if (ok) { if (name) toast(`Bought ${name}.`); shopSays = pickLine(kind === 'remove' ? 'burn' : 'buy'); go(); } });
   };
   const buyBtns = (it, fn) => [h('button', { class: 'btn ghost', onclick: () => closeModal() }, 'Back'), h('button', { class: 'btn gold' + (gold < it.price ? ' off' : ''), onclick: () => { closeModal(); fn(); } }, `Buy · ${it.price}`)];
   const cards = h('div', { class: 'shopgrid' });
   st.cards.forEach((it, i) => {
     const el = cardEl(it.card, {});
-    el.addEventListener('click', () => sheet(cardDef(it.card).name, h('div', { class: 'pick-detail' }, h('div', { class: 'zoomcard' }, cardEl(it.card, { big: true })), h('div', { class: 'kws' }, keywordBoxes(it.card))), { footer: buyBtns(it, () => tryBuy('cards', i, cardDef(it.card).name)) }));
+    el.addEventListener('click', () => sheet(cardDef(it.card).name, h('div', { class: 'pick-detail' }, h('div', { class: 'zoomcard' }, cardEl(it.card, { big: true })), h('div', { class: 'kws' }, keywordBoxes(it.card))), { footer: buyBtns(it, () => tryBuy('cards', i, cardDef(it.card).name, el)) }));
     cards.append(h('div', { class: 'shopitem' + (it.sold ? ' sold' : '') }, el, price(it)));
   });
   const items = h('div', { class: 'shoprow' });
   const addItem = (kind, k, it, i) => {
     const d = kind === 'relic' ? R.relic(it.id) : kind === 'equip' ? R.equip(it.id) : R.draught(it.id);
     const box = h('button', { class: 'ibox' }, socket(itemIcon(kind, it.id, d.art), d.rarity || ''), h('div', { class: 'iname' }, d.name), price(it));
-    box.addEventListener('click', () => sheet(d.name, itemInfo(kind, it.id), { footer: buyBtns(it, () => tryBuy(k, i, d.name)) }));
+    box.addEventListener('click', () => sheet(d.name, itemInfo(kind, it.id), { footer: buyBtns(it, () => tryBuy(k, i, d.name, box)) }));
     items.append(h('div', { class: 'shopitem' + (it.sold ? ' sold' : '') }, box));
   };
   st.relics.forEach((it, i) => addItem('relic', 'relics', it, i));
@@ -303,23 +336,31 @@ export function renderShop(root, go) {
   items.append(h('div', { class: 'shopitem' + (st.remove.used ? ' sold' : '') }, rem));
   const shelf = (label, body) => h('div', { class: 'shelf' }, h('div', { class: 'shelf-tag' }, h('span', null, label)), body);
   root.append(screen('shop', ...chrome(),
-    h('div', { class: 'stall' }, h('div', { class: 'quip' }, 'Everything is for sale. Especially you.')),
+    h('button', { class: 'stall', 'aria-label': 'Merchant', onclick: () => say(pickLine('chat')) }, quip),
     h('div', { class: 'counter scroll' }, shelf('Cards', cards), shelf('Curios', items)),
     h('div', { class: 'bottombar' }, h('button', { class: 'btn gold big', onclick: () => { Run.leaveShop(); go(); } }, 'Leave'))));
 }
 
 // ================= rest =================
+let justRested = false;
 export function renderRest(root, go) {
   const s = G.run.screen;
   const heal = Run.restHealAmount(), can = Run.pickable('upgrade').length > 0;
   const body = s.done
     ? h('div', { class: 'panel rest-panel' }, h('p', { class: 'lore' }, 'The embers settle. You rise, a little more ready.'))
     : h('div', { class: 'restopts' },
-      h('button', { class: 'restopt', onclick: () => { Run.rest('mend'); toast(`Healed ${Math.min(heal, G.run.maxHp)} HP.`); go(); } }, icon('n_heal'), h('b', null, 'Mend'), h('small', null, `Heal ${heal} HP`)),
+      h('button', { class: 'restopt', onclick: (e) => { juice(e.currentTarget, () => { Run.rest('mend'); toast(`Healed ${Math.min(heal, G.run.maxHp)} HP.`); justRested = true; go(); }); } }, icon('n_heal'), h('b', null, 'Mend'), h('small', null, `Heal ${heal} HP`)),
       h('button', { class: 'restopt' + (can ? '' : ' off'), onclick: () => { if (!can) { toast('Nothing to upgrade.'); return; } Run.rest('hone'); go(); } }, icon('n_hone'), h('b', null, 'Hone'), h('small', null, 'Upgrade a card')));
   root.append(screen('rest', ...chrome(), heading(s.done ? 'Rested' : 'A dying campfire'),
     h('div', { class: 'grow restscene' }, h('div', { class: 'fireglow' }), standing('campfire', 120, 'rs-fire', { dur: 0.9 }), standing(G.run.char, 178, 'rs-hero')),
     body, s.done ? h('div', { class: 'bottombar' }, h('button', { class: 'btn gold big', onclick: () => { Run.proceed(); go(); } }, 'Continue')) : h('div', { class: 'rest-foot' }, 'The fire has one more hour in it.')));
+  if (s.done && justRested) {
+    justRested = false;
+    const scr = root.querySelector('.rest'), hero = scr.querySelector('.rs-hero .spr'), fire = scr.querySelector('.rs-fire');
+    fire.classList.add('flare');
+    const fx = new FxLayer(scr), p = fx.at(hero);
+    fx.heal(p); fx.aura(p, RAMPS.glowG, true); fx.after(380, () => fx.heal(p));
+  }
 }
 
 // ================= treasure =================
@@ -328,7 +369,18 @@ export function renderTreasure(root, go) {
   const d = s.opened ? R.relic(s.relic) : null;
   const scene = h('div', { class: 'grow vault' }, h('div', { class: 'rays' + (s.opened ? ' lit' : '') }),
     s.opened ? h('div', { class: 'found' }, itemIcon('relic', s.relic, d.art)) : null,
-    s.opened ? standing('chest_open', 200, 'vault-chest') : h('button', { class: 'chest', 'aria-label': 'Open the chest', onclick: () => { Run.openTreasure(); go(); } }, standing('chest', 186)));
+    s.opened ? h('div', { class: 'chestbox' }, standing('chest_open', 190, 'vault-chest')) : h('button', { class: 'chest', 'aria-label': 'Open the chest', onclick: (e) => {
+      const el = e.currentTarget; if (el.classList.contains('bursting')) return;
+      const open = () => {
+        juice(el, () => { Run.openTreasure(); go(); });
+        const scr = root.querySelector('.treasure'); if (!scr || (window.__speed || 1) <= 0.05) return;
+        scr.append(h('div', { class: 'lightburst' }));
+        const fx = new FxLayer(scr), p = fx.at(scr.querySelector('.vault-chest .spr'), 0.45);
+        fx.burst(p.x, p.y, RAMPS.glowY, 70, 0.34, 1100, 0.0006); fx.ring(p.x, p.y, 190, RAMPS.glowY, 520); fx.after(160, () => fx.burst(p.x, p.y - 20, RAMPS.glowY, 40, 0.24, 1000, 0.0006));
+      };
+      if ((window.__speed || 1) <= 0.05) { open(); return; }
+      el.classList.add('bursting'); setTimeout(open, 620);
+    } }, standing('chest', 176)), standing(G.run.char, 150, 'vault-hero'));
   root.append(screen('treasure', ...chrome(), heading(s.opened ? d.name : 'A sealed reliquary'), scene,
     s.opened ? h('div', { class: 'panel found-panel' }, h('p', { html: richText(d.text) }), d.flavor ? h('p', { class: 'lore' }, d.flavor) : null, s.gold ? h('div', { class: 'chip' }, glyph('coin'), `+${s.gold} gold`) : null)
       : h('div', { class: 'taphint' }, 'Tap the chest to open it'),
@@ -336,6 +388,7 @@ export function renderTreasure(root, go) {
 }
 
 // ================= event =================
+let evSeen = '';
 export function renderEvent(root, go) {
   const r = G.run, s = r.screen;
   const ev = R.event(s.id);
@@ -346,14 +399,15 @@ export function renderEvent(root, go) {
     const ok = !ch.cond || ch.cond(r, Run.eventApi());
     const desc = typeof ch.desc === 'function' ? ch.desc(r) : ch.desc;
     const b = h('button', { class: 'choice', disabled: !ok }, h('div', null, h('span', { html: richText(ch.label) }), desc ? h('small', { html: richText(desc) }) : null), ok ? glyph('fwd') : glyph('lock'));
-    b.addEventListener('click', () => { if (!ok) return; Run.chooseEvent(i); go(); });
+    b.addEventListener('click', () => { if (!ok) return; juice(b, () => { Run.chooseEvent(i); go(); }); });
     choices.append(b);
   });
   const text = typeof page.text === 'function' ? page.text(r) : page.text;
-  const tall = Math.min(232, window.innerHeight * 0.28);
+  const tall = Math.min(300, window.innerHeight * 0.33);
   root.append(screen('event', ...chrome(),
-    h('div', { class: 'ev-scene' }, h('div', { class: 'ev-glow' }), standing(prop, tall, 'ev-prop'), standing(r.char, tall * 0.62, 'ev-hero')),
-    h('div', { class: 'panel grow ev-panel' }, h('h2', null, ev.title), rule(), h('div', { class: 'scroll ev-body' }, h('p', { html: richText(text) }), choices))));
+    h('div', { class: 'ev-scene' + (evSeen === s.id + r.stats.floors ? '' : ' arriving') }, h('div', { class: 'ev-glow' }), standing(prop, tall, 'ev-prop'), standing(r.char, tall * 0.6, 'ev-hero')),
+    h('div', { class: 'panel ev-panel' }, h('h2', null, ev.title), rule(), h('div', { class: 'scroll ev-body' }, h('p', { html: richText(text) }), choices))));
+  evSeen = s.id + r.stats.floors;
 }
 
 // ================= pick (remove / upgrade / transform / duplicate) =================
@@ -380,7 +434,15 @@ export function renderPick(root, go) {
     redraw[c.u] = draw;
     grid.append(wrap);
   }
-  confirm.addEventListener('click', () => { if (!chosen.size) return; Run.confirmPick([...chosen]); go(); });
+  confirm.addEventListener('click', async () => {
+    if (!chosen.size || confirm.dataset.busy) return;
+    confirm.dataset.busy = 1;
+    const ids = [...chosen], deck = G.run.deck, before = ids.map((u) => ({ ...deck.find((c) => c.u === u) })), at = ids.map((u) => deck.findIndex((c) => c.u === u)), mode = s.mode;
+    Run.confirmPick(ids);
+    const after = mode === 'upgrade' ? ids.map((u) => G.run.deck.find((c) => c.u === u)) : mode === 'transform' ? at.map((i) => G.run.deck[i]) : [];
+    await cardScene(mode, before, after);
+    go();
+  });
   const cancel = s.rest ? h('button', { class: 'btn ghost', onclick: () => { G.run.screen = { type: 'rest', done: false }; Run.save(); go(); } }, 'Back') : null;
   const skip = !s.rest && !s.shop ? h('button', { class: 'btn ghost', onclick: () => { Run.confirmPick([]); go(); } }, 'Skip') : null;
   root.append(screen('pick', ...chrome(), heading(PICK_TITLE[s.mode] || 'Choose', s.mode === 'upgrade' ? 'Selected cards preview their upgrade' : n > 1 ? `Choose ${n}` : ''), h('div', { class: 'scroll grow' }, grid), h('div', { class: 'bottombar' }, cancel, skip, confirm)));

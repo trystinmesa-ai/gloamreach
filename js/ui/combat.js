@@ -39,6 +39,7 @@ export function renderCombat(root, go) {
   Object.assign(ui.els, { screen, field, foes, hero, thralls, mech, equips, hand, energy, endBtn, piles, preview });
   buildStage();
   buildHero();
+  if (b.s.turn === 1 && !b.s.flags.introShown) screen.classList.add('opening');
   ui.fx = new FxLayer(field);
   update();
   // first-turn intro
@@ -184,6 +185,7 @@ function update() {
     el.classList.toggle('target', s.focus === f.uid && G.run.char === 'gravecaller');
   }
   layoutFoes();
+  markDoomed();
   // hero
   setHp(ui.heroEl, s.p.hp, s.p.maxHp, s.p.block);
   renderStatuses(ui.heroEl, s.p);
@@ -241,7 +243,7 @@ function addThrall(t) {
     sheet(Run_THRALL(rec.k), h('div', { class: 'info' },
       h('p', null, `${rec.atk} attack, ${rec.hp} of ${rec.max} HP. ${THRALLS[rec.k]?.text || ''}`),
       h('p', null, 'At the end of your turn it attacks the marked enemy: the last one you targeted.'),
-      h('p', null, front ? 'It stands in front, so enemy attacks hit it before you. Your Block is used up first, and damage past its HP carries through to you.' : 'When the minions in front of it have fallen, enemy attacks will hit this one before you.')));
+      h('p', null, front ? 'It stands in front, so enemy attacks hit it first, after your Block. Damage it cannot soak carries on to the minion behind it, and only then to you.' : 'Damage the minions in front of it cannot soak carries on to this one before it reaches you.')));
   });
   ui.thr.set(t.id, rec);
   ui.els.thralls.append(el);
@@ -262,6 +264,14 @@ function dropThrall(id) {
 function syncThralls(list) {
   for (const id of [...ui.thr.keys()]) if (!list.some((t) => t.id === id)) dropThrall(id);
   for (const t of list) { const rec = addThrall(t); Object.assign(rec, t); paintThrall(rec); }
+}
+/** a skull marks each Thrall that the attacks shown overhead will fell this turn */
+function markDoomed() {
+  if (!ui.thr.size) return;
+  const b = ui.b, hidden = G.run.relics.some((r) => R.relic(r.id).hidesIntent);
+  let dmg = -b.p.block;
+  if (!hidden && b.s.phase === 'player') for (const f of b.foes) for (const it of b.intent(f)) if (it.t === 'atk') dmg += it.v * (it.hits || 1);
+  for (const r of ui.thr.values()) { r.el.classList.toggle('doomed', !hidden && dmg >= r.hp); dmg -= r.hp; }
 }
 const thrallEl = (id) => { const rec = ui.thr.get(id); return rec ? rec.el : null; };
 
@@ -302,6 +312,7 @@ function layoutHand() {
   const n = s.hand.length;
   const cw = 104;
   const seen = new Set();
+  let dealt = 0;
   const spread = Math.min(cw * 0.86, (W - cw - 12) / Math.max(1, n - 1));
   s.hand.forEach((c, i) => {
     seen.add(c.u);
@@ -312,7 +323,12 @@ function layoutHand() {
       ne.dataset.key = key;
       attachCardInput(ne, c.u);
       if (el) { ne.style.transform = el.style.transform; el.replaceWith(ne); }
-      else { ne.style.transform = `translate(${-W / 2 - 60}px, 40px) scale(.6)`; ne.style.opacity = '0'; hand.append(ne); requestAnimationFrame(() => { ne.style.opacity = '1'; }); }
+      else { // dealt from the draw pile, one after another
+        const p = pileRect('draw'), hr = hand.getBoundingClientRect(), d = T_(55 * dealt++);
+        ne.style.transform = `translate(${p.x - hr.left - hr.width / 2 - cw / 2}px, ${p.y - hr.bottom + 75}px) rotate(-40deg) scale(.12)`; ne.style.opacity = '0'; hand.append(ne); void ne.offsetWidth;
+        ne.style.transitionDelay = d + 'ms'; ne.style.transitionDuration = '.34s, .12s'; requestAnimationFrame(() => { ne.style.opacity = '1'; });
+        setTimeout(() => { ne.style.transitionDelay = ne.style.transitionDuration = ''; }, d + 360);
+      }
       el = ne; ui.cardEls.set(c.u, el);
     }
     const off = (i - (n - 1) / 2);
@@ -418,7 +434,11 @@ function attachCardInput(el, u) {
       for (const fe of ui.foeEls.values()) fe.classList.toggle('targetable', ui.b.needsTarget(ui.b.s.hand.find((x) => x.u === u) || {}));
     }
     if (dragging) {
-      el.style.transform = `${base} translate(${dx}px, ${dy}px) scale(1.08)`;
+      const card = ui.b.s.hand.find((x) => x.u === u), hr = ui.els.hand.getBoundingClientRect();
+      const aim = card && ui.b.needsTarget(card) && ui.b.canPlay(card) && e.clientY < hr.top - 6;
+      el.classList.toggle('aiming', !!aim);
+      if (aim) { el.style.transform = 'translate(-52px, -14px)'; aimArrow(hr.left + hr.width / 2, hr.top + 6, e.clientX, e.clientY, !!foeUnder(e.clientX, e.clientY)); }
+      else { aimArrow(); el.style.transform = `${base} translate(${dx}px, ${dy}px)`; el.classList.toggle('ready', e.clientY < hr.top - 30 && !!card && ui.b.canPlay(card)); }
       const over = foeUnder(e.clientX, e.clientY);
       for (const [uid, fe] of ui.foeEls) fe.classList.toggle('target', uid === over);
     }
@@ -427,7 +447,7 @@ function attachCardInput(el, u) {
     if (!down) return;
     down = false;
     if (!dragging) { select(u); return; }
-    el.classList.remove('dragging');
+    el.classList.remove('dragging', 'aiming', 'ready'); aimArrow();
     dragging = false;
     const b = ui.b;
     const c = b.s.hand.find((x) => x.u === u);
@@ -442,7 +462,7 @@ function attachCardInput(el, u) {
     update();
   };
   el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', (e) => { down = false; if (dragging) { dragging = false; el.classList.remove('dragging'); ui.sel = null; update(); } });
+  el.addEventListener('pointercancel', (e) => { down = false; if (dragging) { dragging = false; el.classList.remove('dragging', 'aiming', 'ready'); aimArrow(); ui.sel = null; update(); } });
 }
 // sprites overlap in a crowd, so a tap picks the enemy whose middle is nearest
 function foeUnder(x, y) {
@@ -464,12 +484,14 @@ export async function act(fn, opt = {}) {
   // taps made while an animation is playing are queued, not dropped
   if (ui.busy) { ui.queue.push(() => act(fn, opt)); return; }
   const b = ui.b;
-  const fromRect = opt.playedU && ui.cardEls.get(opt.playedU) ? ui.cardEls.get(opt.playedU).getBoundingClientRect() : null;
   const ok = fn();
   if (ok === false) { update(); return; }
   ui.busy = true;
   try {
-    if (fromRect && opt.playedU) flyCard(opt.playedU, fromRect);
+    ui.sel = null; renderPreview(); // nothing may stand between the player and the animation
+    if (opt.playedU) sendCard(opt.playedU);
+    ui.els.energy.innerHTML = `<b>${b.s.energy}</b><small>/${b.s.baseEnergy}</small>`;
+    layoutHand();
     await playFx(b.takeFx());
   } finally { ui.busy = false; ui.style = null; }
   if (b.pend) { ui.queue = []; update(); showPick(); return; }
@@ -488,8 +510,10 @@ async function endTurn() {
   ui.sel = null; ui.armed = null;
   ui.busy = true;
   try {
+    renderPreview();
     b.endTurn();
     const fx = b.takeFx();
+    if (sweepHand((u) => { const c = b.s.hand.find((x) => x.u === u); return c && cardDef(c).retain; })) await sleep(260);
     const split = fx.findIndex((x) => x.type === 'foeAct');
     await playFx(split >= 0 ? fx.slice(0, split) : fx);
     if (split >= 0) { banner('Enemy Turn', 700); await sleep(500); await playFx(fx.slice(split)); }
@@ -502,16 +526,82 @@ async function endTurn() {
   ui.queue = [];
 }
 
-function flyCard(u, rect) {
-  const c = ui.b.findCard(u) || { id: 'wound', u };
-  const el = cardEl(c, { g: ui.b });
-  el.classList.add('flycard');
-  el.style.left = rect.left + 'px'; el.style.top = rect.top + 'px';
+// ---------------- cards in flight ----------------
+const pileRect = (k) => { const r = ui.els.piles.querySelector(`[data-p=${k}]`).closest('.pile').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+const bumpPile = (k) => { if (!ui || !ui.els.piles.isConnected) return; const sp = ui.els.piles.querySelector(`[data-p=${k}]`); sp.textContent = ui.b.s[k].length; pulse(sp.closest('.pile'), 'bump', 260); };
+const T_ = (ms) => ms * (window.__speed || 1);
+/** sweep an element (and a glowing tail) from its place to a point, shrinking and spinning as it goes */
+function suck(el, r, to, { ms = 430, delay = 0, spin = 220, col = '', end } = {}) {
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, dx = to.x - cx, dy = to.y - cy;
+  const side = dx < 0 ? 1 : -1; // bow out to one side so it reads as a swirl
+  const path = (k) => { const b = Math.sin(k * Math.PI) * 46 * side; return `translate(${(dx * k + b).toFixed(1)}px, ${(dy * k + Math.abs(b) * 0.7).toFixed(1)}px)`; };
+  const frames = [0, 0.09, 0.4, 0.65, 0.85, 1].map((k) => ({ offset: k, transform: `${path(k * k)} rotate(${(spin * k * k * side * -1).toFixed(0)}deg) scale(${(k < 0.1 ? 1 - k * 4.4 : 0.6 * (1 - k) + 0.05).toFixed(3)})`, opacity: k === 1 ? 0.2 : 1 }));
+  const go = (n, d) => n.animate(frames, { duration: T_(ms), delay: T_(d), easing: 'linear', fill: 'both' });
+  go(el, delay);
+  for (let i = 1; i <= 4; i++) {
+    const g = h('div', { class: 'cardghost ' + col, style: { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', opacity: 0 } });
+    document.body.append(g);
+    g.animate(frames.map((f, j) => ({ ...f, opacity: j ? 0.5 - i * 0.1 : 0 })), { duration: T_(ms), delay: T_(delay + i * 26), easing: 'linear' });
+    setTimeout(() => g.remove(), T_(ms + delay + i * 26));
+  }
+  setTimeout(() => { el.remove(); end && end(); }, T_(ms + delay));
+}
+// lift a hand card out of the hand, keeping it exactly where it is on screen
+function detach(u) {
+  const el = ui.cardEls.get(u);
+  if (!el) return null;
+  const r0 = el.getBoundingClientRect(), w = el.offsetWidth, ht = el.offsetHeight;
+  ui.cardEls.delete(u);
+  el.className = el.className.replace(/\b(sel|playable|unplayable|dragging|aiming|ready)\b/g, '') + ' flycard';
+  const r = { left: r0.left + (r0.width - w) / 2, top: r0.top + (r0.height - ht) / 2, width: w, height: ht };
+  Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', bottom: 'auto', transform: 'none', transition: 'none', opacity: 1 });
   document.body.append(el);
-  const tx = window.innerWidth / 2 - rect.left - 52, ty = window.innerHeight * 0.38 - rect.top;
-  requestAnimationFrame(() => { el.style.transform = `translate(${tx}px, ${ty}px) scale(1.15)`; });
-  setTimeout(() => { el.style.opacity = '0'; el.style.transform += ' scale(.6)'; }, 260);
-  setTimeout(() => el.remove(), 650);
+  return { el, r };
+}
+/** a played card leaves at once: into the discard pile, up in flames, or into the hero as a lasting power */
+function sendCard(u) {
+  const b = ui.b, s = b.s;
+  const c = b.findCard(u), d = c ? cardDef(c) : null, f = detach(u);
+  if (!f) return;
+  if (s.hand.some((x) => x.u === u)) { f.el.remove(); return; }
+  if (d && d.type === 'power') { const p = sprOf('p').getBoundingClientRect(); suck(f.el, f.r, { x: p.left + p.width / 2, y: p.top + p.height * 0.45 }, { ms: 360, spin: 0, col: 'violet' }); return; }
+  if (s.exh.some((x) => x.u === u) || (d && d.exhaust && !s.disc.some((x) => x.u === u))) {
+    const down = Math.max(0, window.innerHeight - f.r.height - 36 - f.r.top); // burns down in the hand, never over the fight
+    f.el.classList.add('burning');
+    f.el.animate([{ transform: 'none' }, { transform: `translateY(${down}px) scale(.72)`, offset: 0.14 }, { transform: `translateY(${down - 16}px) scale(.66)` }], { duration: T_(620), fill: 'both', easing: 'ease-out' });
+    for (let i = 0; i < 12; i++) { const e = h('i', { class: 'ember', style: { left: f.r.left + f.r.width * (0.1 + Math.random() * 0.8) + 'px', top: f.r.top + down + f.r.height * (0.9 - i * 0.07) + 'px', animationDelay: T_(60 + i * 38) + 'ms' } }); document.body.append(e); setTimeout(() => e.remove(), T_(1300)); }
+    setTimeout(() => { f.el.remove(); bumpPile('exh'); }, T_(620));
+    return;
+  }
+  suck(f.el, f.r, pileRect('disc'), { end: () => bumpPile('disc') });
+}
+/** the whole hand sweeps into the discard pile */
+function sweepHand(keep) {
+  let i = 0; const to = pileRect('disc');
+  for (const u of [...ui.cardEls.keys()]) { if (keep(u)) continue; const f = detach(u); if (f) suck(f.el, f.r, to, { ms: 340, delay: 34 * i++, spin: 120, end: () => pulse(ui.els.piles.querySelector('[data-p=disc]').closest('.pile'), 'bump', 200) }); }
+  return i;
+}
+/** the discard pile pours back into the draw pile */
+function pourPiles() {
+  const a = pileRect('disc'), z = pileRect('draw');
+  for (let i = 0; i < 6; i++) {
+    const g = h('div', { class: 'cardback-mini', style: { left: a.x - 9 + 'px', top: a.y - 12 + 'px' } }); document.body.append(g);
+    g.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${(z.x - a.x) / 2}px, -44px) rotate(-160deg)`, opacity: 1 }, { transform: `translate(${z.x - a.x}px, ${z.y - a.y}px) rotate(-330deg) scale(.6)`, opacity: 0.4 }], { duration: T_(330), delay: T_(i * 45), fill: 'both', easing: 'ease-in-out' });
+    setTimeout(() => g.remove(), T_(340 + i * 45));
+  }
+}
+/** the aiming thread: ink-gold darts curving from the held card to the finger */
+function aimArrow(x0, y0, x1, y1, hot) {
+  let sv = ui.aim;
+  if (x0 === undefined) { if (sv) { sv.remove(); ui.aim = null; } return; }
+  if (!sv) { sv = ui.aim = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('class', 'aim'); document.body.append(sv); }
+  const cx = x0 + (x1 - x0) * 0.1, cy = y1 - 30 + (y0 - y1) * 0.12, n = 13;
+  const at = (t) => [(1 - t) ** 2 * x0 + 2 * t * (1 - t) * cx + t * t * x1, (1 - t) ** 2 * y0 + 2 * t * (1 - t) * cy + t * t * y1];
+  let out = '';
+  for (let i = 0; i < n; i++) { const t = i / n, [x, y] = at(t), [a, b] = at(t + 0.02), ang = Math.atan2(b - y, a - x) * 180 / Math.PI, k = 0.55 + t * 0.75; out += `<path transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${k.toFixed(2)})" d="M-7 -5 L5 0 L-7 5 L-4 0 Z"/>`; }
+  const [x, y] = at(0.97), [a, b] = at(1), ang = Math.atan2(b - y, a - x) * 180 / Math.PI;
+  sv.innerHTML = out + `<path transform="translate(${x1.toFixed(1)} ${y1.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${hot ? 1.5 : 1.25})" d="M-18 -13 L10 0 L-18 13 L-11 0 Z"/>`;
+  sv.classList.toggle('hot', hot);
 }
 
 function entEl(uid) { return uid === 'p' ? ui.heroEl : ui.foeEls.get(uid); }
@@ -582,7 +672,7 @@ async function playFx(list) {
       case 'dmg': {
         const el = entEl(fx.uid);
         if (el && fx.attack && ui.fx) {
-          if (fx.uid === 'p') { if (!fx.absorbed) await foeStrike('p'); }
+          if (fx.uid === 'p') { if (!fx.absorbed && !fx.spill) await foeStrike('p'); }
           else if (ui.style && ui.style.hit) await impact(ui.style, fx.uid, ui.hitN++);
         }
         if (fx.absorbed) break; // a Thrall took all of it
@@ -626,7 +716,7 @@ async function playFx(list) {
       case 'summon': { const rec = addThrall(fx.t || { id: fx.id, k: fx.k, atk: 0, hp: 0, max: 0 }); rec.el.classList.add('rising'); if (ui.fx) ui.fx.rise(ui.fx.at(rec.el)); await sleep(190); break; }
       case 'thrallHit': {
         const el = thrallEl(fx.id), rec = ui.thr.get(fx.id);
-        if (el && rec) { await foeStrike(null, el); rec.hp = fx.hp; paintThrall(rec); pulse(el, 'shake', 280); pulse(el, 'hitflash', 220); floatOn(el, fx.n, 'dmg'); }
+        if (el && rec) { if (fx.spill) { const t = ui.fx.at(el); ui.fx.burst(t.x, t.y, RAMPS.glowR, 14, 0.14, 300); await sleep(90); } else await foeStrike(null, el); rec.hp = fx.hp; paintThrall(rec); pulse(el, 'shake', 280); pulse(el, 'hitflash', 220); floatOn(el, fx.n, 'dmg'); }
         await sleep(160); break;
       }
       case 'thrallDie': { const el = thrallEl(fx.id); if (el && ui.fx) { const t = ui.fx.at(el); ui.fx.burst(t.x, t.y, RAMPS.bone, 24, 0.16, 520); ui.fx.stream(t, posOf('p') || t, RAMPS.glowB, 6, 480); } dropThrall(fx.id); await sleep(150); break; }
@@ -636,7 +726,7 @@ async function playFx(list) {
       case 'draught': { const def = R.draught(fx.id), m = inkMotif(def.art || fx.id); ui.style = { hit: { fn: 'bolt', icon: null }, cols: RAMPS.glowG, self: [] }; ui.hitN = 0; const p = posOf('p'); if (p) ui.fx.toss(p, m, RAMPS.glowG); await sleep(300); break; }
       case 'spendDie': case 'reroll': if (fx.type === 'reroll' && posOf('p')) ui.fx.roll(posOf('p'), 1); renderMech(); await sleep(60); break;
       case 'flip': if (posOf('p')) ui.fx.orbit(posOf('p'), 'mirror', RAMPS.glowV, 3); layoutHand(); await sleep(120); break;
-      case 'shuffle': floatAt('p', 'Shuffle', 'txt'); break;
+      case 'shuffle': pourPiles(); break;
       case 'play': {
         const card = ui.b.findCard(fx.u) || { id: fx.id, u: fx.u };
         const S = ui.style = cardStyle(card, G.run.char); ui.hitN = 0; ui.flicks = 0;

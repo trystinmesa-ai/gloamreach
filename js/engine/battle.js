@@ -295,9 +295,9 @@ export class Battle {
       if (b > 0) this.fx('blocked', { uid: tgt.uid, n: b, block: tgt.block });
       if (tgt.block === 0 && b > 0) this.emit('blockBroken', { who: tgt, src });
     }
-    let absorbed = false; // something stood in front and took all of it
-    if (tgt.kind === 'p' && rest > 0 && !opt.pierce && this.char.absorb) { const was = rest; rest = this.char.absorb(this, rest, src, opt); absorbed = was > 0 && rest === 0; }
-    if (rest > 0) this.loseHp(tgt, rest, { src, attack: opt.attack, card: opt.card, quiet: false });
+    let absorbed = false, spill = false; // something stood in front and took all of it
+    if (tgt.kind === 'p' && rest > 0 && !opt.pierce && this.char.absorb) { const was = rest; rest = this.char.absorb(this, rest, src, opt); absorbed = was > 0 && rest === 0; spill = rest > 0 && rest < was; }
+    if (rest > 0) this.loseHp(tgt, rest, { src, attack: opt.attack, card: opt.card, quiet: false, spill });
     else this.fx('dmg', { uid: tgt.uid, n: 0, hp: tgt.hp, block: tgt.block, attack: !!opt.attack, absorbed });
     if (opt.attack && src && src.uid && !this.isOver()) this.emit('attacked', { src, tgt, dmg, unblocked: rest, card: opt.card });
     return rest;
@@ -308,7 +308,7 @@ export class Battle {
     n = Math.max(0, Math.floor(this.mod('hpLoss', n, { tgt, ...opt })));
     if (n <= 0) return 0;
     tgt.hp -= n;
-    this.fx('dmg', { uid: tgt.uid, n, hp: Math.max(0, tgt.hp), block: tgt.block, attack: !!opt.attack, kind: opt.kind });
+    this.fx('dmg', { uid: tgt.uid, n, hp: Math.max(0, tgt.hp), block: tgt.block, attack: !!opt.attack, kind: opt.kind, spill: !!opt.spill });
     if (tgt.kind === 'p') { this.s.cnt.hpLostTurn += n; this.s.cnt.hpLostCombat += n; }
     this.emit('hpLost', { tgt, n, src: opt.src, attack: opt.attack, self: opt.self });
     if (tgt.hp <= 0) this.die(tgt, opt.src);

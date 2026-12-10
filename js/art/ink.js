@@ -1,6 +1,6 @@
 // The "Lantern-Lit Ink" art layer. Everything here is pre-drawn art in assets/, shown with plain CSS
 // (sprite strips animate with steps(), icons come from one atlas), so it stays smooth and cheap on phones.
-import { SPRITES, ICONS, SCENES } from './atlas.js';
+import { SPRITES, ICONS, SCENES, MORE_SCENES } from './atlas.js';
 
 const BASE = new URL('../../assets/', import.meta.url).href;
 const PPU = 150; // art pixels per world unit, shared by every character so they all stand at one scale
@@ -21,7 +21,7 @@ export async function preload() {
 }
 /** Quietly fetches the rest afterwards so the game also works offline. */
 export async function prefetchAll() {
-  const list = [...Object.keys(SPRITES).map((k) => `sprites/${k}.webp`), ...['mirewood', 'cloister', 'crown', 'heart'].map((k) => `scenes/map_${k}.webp`)];
+  const list = [...Object.keys(SPRITES).map((k) => `sprites/${k}.webp`), ...MORE_SCENES.map((k) => `scenes/${k}.webp`), ...['mirewood', 'cloister', 'crown', 'heart'].map((k) => `scenes/map_${k}.webp`)];
   for (const p of list) { try { await (await fetch(url(p))).blob(); } catch { return; } await new Promise((r) => setTimeout(r, 60)); }
 }
 export const preloadSprites = (ids) => Promise.all(ids.map((k) => loadImage(`sprites/${SPRITES[k] ? k : 'mossling'}.webp`)));

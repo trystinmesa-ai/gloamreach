@@ -4,6 +4,7 @@ import { G } from './run/run.js';
 import { closeModal } from './ui/dom.js';
 import { createBackdrop } from './art/backdrop.js';
 import { preload, prefetchAll, preloadSprites } from './art/ink.js';
+import { hrand } from './art/px.js';
 import { ACTS } from './content/acts.js';
 import { getMeta } from './core/meta.js';
 import { requestPersist } from './core/save.js';
@@ -11,7 +12,7 @@ import { renderCombat } from './ui/combat.js';
 import * as S from './ui/screens.js';
 import * as Cloud from './core/cloud.js';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 window.__VERSION = VERSION;
 
 const app = document.getElementById('app');
@@ -32,22 +33,42 @@ const ROUTES = {
 };
 
 // which painting sits behind each screen, and how it is lit
-function BACKDROP(type, act) {
+const CAMP = { mirewood: 'rest', cloister: 'rest_cloister', crown: 'rest_crown', heart: 'rest_crown' };
+const VAULT = { mirewood: 'vault_mire', cloister: 'crypt', crown: 'vault_crown', heart: 'vault_crown' };
+// each act has two ordinary rooms (picked by floor) and one kept for its bosses
+function roomOf(act, r) {
+  if (act === 'heart') return act;
+  if (r.screen.type === 'combat' && r.screen.kind === 'boss' || r.screen.type === 'reward' && r.screen.kind === 'boss') return act + '_c';
+  return hrand(`${r.seed}:${r.act}:room:${r.stats.floors}`)() < 0.5 ? act : act + '_b';
+}
+function BACKDROP(type, act, r) {
   switch (type) {
-    case 'combat': return [act, { mode: 'battle' }];
+    case 'combat': return [roomOf(act, r), { mode: 'battle' + (r.screen.kind === 'elite' ? ' elite' : r.screen.kind === 'boss' ? ' boss' : '') }];
     case 'shop': return ['shop', {}];
-    case 'rest': return ['rest', { mode: 'menu' }];
-    case 'treasure': return ['crypt', { mode: 'menu' }];
+    case 'rest': return [CAMP[act], { mode: 'menu' }];
+    case 'treasure': return [VAULT[act], { mode: 'menu' }];
     case 'victory': return ['title', { mode: 'menu' }];
-    case 'event': case 'reward': return [act, { mode: 'dim', shift: -15, zoom: 1.32 }];
+    case 'event': return [roomOf(act, r), { mode: 'event', shift: -11, zoom: 1.25 }];
+    case 'reward': return [roomOf(act, r), { mode: 'dim', shift: -15, zoom: 1.32 }];
     case 'actIntro': return [act, { mode: 'menu' }];
-    case 'death': return [act, { mode: 'dim' }];
+    case 'death': return [roomOf(act, r), { mode: 'dim' }];
     default: return [act, { mode: 'dark' }];
   }
 }
 window.addEventListener('gloam:backdrop', (e) => bg.set(e.detail, { mode: 'menu', shift: -23, zoom: 1.5 }));
 
+// moving between rooms: darkness opens like an eye
+let lastRoom = null;
+function iris() {
+  document.querySelectorAll('.iris').forEach((x) => x.remove());
+  const el = document.createElement('div'); el.className = 'iris'; el.innerHTML = '<i></i>'; document.body.append(el);
+  setTimeout(() => el.remove(), 620);
+}
 function render() {
+  const rm = G.run ? `${G.run.act}:${G.run.screen.type === 'pick' || G.run.screen.type === 'offer' ? (lastRoom || '').split(':')[1] : G.run.screen.type}` : view;
+  if (lastRoom && rm !== lastRoom && (window.__speed || 1) > 0.05) iris();
+  app.classList.toggle('samescreen', rm === lastRoom);
+  lastRoom = rm;
   closeModal();
   app.innerHTML = '';
   const r = G.run;
@@ -58,7 +79,7 @@ function render() {
     return;
   }
   const type = r.screen.type;
-  bg.set(...BACKDROP(type, ACTS[r.act - 1].id));
+  bg.set(...BACKDROP(type, ACTS[r.act - 1].id, r));
   const fn = ROUTES[type];
   if (!fn) { console.error('unknown screen', type); r.screen = { type: 'map' }; return render(); }
   try { fn(app, go, nav); }

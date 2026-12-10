@@ -82,3 +82,12 @@ Status legend: ✅ done & tested · 🟡 built, needs more testing/tuning · ⬜
 - ✅ Every card has its own animation (js/ui/cardanim.js is the table, js/ui/fx.js the effects); enemy attacks are picked from the move name
 - ✅ Checks: tests/dbg.js (`AA()` battle overlaps, `auditScreens()`, `playAll()`), tests/fx.html (effect contact sheet)
 - ⬜ Next: balance pass
+
+## Stage 9 — Living rooms (v0.11.0)
+- ✅ 10 more painted rooms: two ordinary rooms per act plus one kept for its boss; a camp and a vault per act
+- ✅ Backdrops are alive (js/art/backdrop.js): flickering lamps, mist, leaves/ash/drips/pages, crows, watching eyes
+- ✅ Moving between rooms: the hero walks the map path, the dark closes and opens; chest bursts, Mend and Hone scenes, merchant talks, gold and relics fly to the top bar (js/ui/juice.js)
+- ✅ Played cards leave the screen at once and are sucked into the discard pile; attack cards aim with an arrow
+- ✅ Sable's Thralls soak hits front to back, spilling leftover damage to the next
+- ✅ UI bot: full god-mode runs with all five heroes, no errors (Twiceborn died on floor 39 of random play)
+- ⬜ Next: balance pass
