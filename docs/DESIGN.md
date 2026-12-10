@@ -118,7 +118,7 @@ Design rules for content:
   there is always an elite-free road and a greedy one. Node types:
   Fight, Elite, Event (?), Shop, Rest (campfire), Treasure, Boss, and **Shrine** (character-specific special).
   Rules: row 1 fights; elites from row 5; treasure on row 7; rest on row 12; no rest/shop twice in a row.
-- **Rewards**: gold, choice of 3 cards (or skip), sometimes draughts; elites add a relic or equipment;
+- **Rewards**: gold, choice of 3 cards (or skip), sometimes draughts; elites always add a relic (better than a chest's, more so each act) and sometimes equipment;
   bosses offer a choice of 3 boss relics.
 - **Rest**: Mend (heal 30%), Hone (upgrade a card), or character-specific/relic-granted options.
 - **Shop**: cards, relics, equipment, draughts, card removal (cost rises each use).

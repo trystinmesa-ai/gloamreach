@@ -103,3 +103,12 @@ Status legend: ✅ done & tested · 🟡 built, needs more testing/tuning · ⬜
 - ✅ Renamed from Gloamreach to **The Last Lantern** (home-screen name "Last Lantern"). "Gloamreach" stays as the name of the land; the repo, URL and `gloam.*` save keys are unchanged.
 - ✅ Compendium → History: tap a run for its deck, relics, equipment and floor-by-floor journey (`runSheet` in overlays.js; saved by `runDetails` in meta.js from `run.hist`). Runs finished before this version have no details.
 - ✅ New app icon (v0.13.1): "The Raised Light", a hand holding up the lantern
+
+## v0.14.0 — Risk and reward
+- ✅ Loot follows risk, and the act: relic odds (common/uncommon/rare) are chest 60/33/7 → 50/38/12 and elite 35/45/20 → 15/45/40 for Acts I → III. Elites always drop a relic, plus 20% equipment on top and more gold each act. Act III elites have ~7% more HP.
+- ✅ Shop relics cost by rarity (about 150 / 225 / 300); equipment is priced by strength (130–175)
+- ✅ Boss relics: always one energy relic (with a price), one with no drawback, and one wild card. New: Beast's Heart, The King's Hoard, Ember of the Sun
+- ✅ New relics: The Last Lantern, Headsman's Coin, Gravestone Buckler, Victor's Cup, Lamplighter's Wick
+- ✅ ? rooms: 11 new events (gifts, trades, gambles, traps), odds always printed; a ? can also be an ambush, merchant or cache, likelier each time it isn't
+- ✅ Fixes: the Wandering Knight now sends an elite from the current act; events no longer overwrite equipment or waste draughts; Block gained at the start of combat (Bark Mail) survives into turn 1
+- Lab, same bot before → after: 28% → 32% base, 7% → 9% Vigil 7

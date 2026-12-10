@@ -145,7 +145,7 @@ export class Battle {
     const s = this.s, p = s.p;
     s.turn++;
     s.phase = 'player';
-    if (!this.has(p, 'bulwark')) p.block = Math.min(p.block, this.mod('keepBlock', 0, {}));
+    if (s.turn > 1 && !this.has(p, 'bulwark')) p.block = Math.min(p.block, this.mod('keepBlock', 0, {}));
     s.cnt.turnCards = s.cnt.turnAtk = s.cnt.turnSkill = s.cnt.turnPow = s.cnt.hpLostTurn = 0;
     s.lastType = null;
     s.energy = Math.max(0, this.mod('turnEnergy', s.baseEnergy, { turn: s.turn }));

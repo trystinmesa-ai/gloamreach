@@ -213,7 +213,7 @@ export function play(ch, vigil, opt = {}) {
     else if (s.type === 'event') {
       const ev = R.event(s.id), p = ev.pages[s.page];
       let ok = p.choices.map((c, i) => [c, i]).filter(([c]) => !c.cond || c.cond(r, Run.eventApi()));
-      if (DRAFT !== 'random') { if (r.hp < r.maxHp * 0.5) ok = ok.filter(([c]) => !/Lose \d+ HP|elite/i.test(c.desc || '')).length ? ok.filter(([c]) => !/Lose \d+ HP|elite/i.test(c.desc || '')) : ok; const good = ok.filter(([c]) => (c.desc || '') && !/curse|Regret|Dread|Rot|Doubt/i.test(c.desc)); if (good.length) ok = good; }
+      if (DRAFT !== 'random') { if (r.hp < r.maxHp * 0.5) ok = ok.filter(([c]) => !/Lose \d+ HP|elite|fight/i.test(c.desc || '')).length ? ok.filter(([c]) => !/Lose \d+ HP|elite|fight/i.test(c.desc || '')) : ok; const good = ok.filter(([c]) => (c.desc || '') && !/curse|Regret|Dread|Rot|Doubt/i.test(c.desc)); if (good.length) ok = good; }
       Run.chooseEvent(ok[Math.floor(Math.random() * ok.length)][1]);
     } else throw new Error('screen ' + s.type);
   }

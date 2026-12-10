@@ -66,7 +66,7 @@ R.add('foe', [
     next: opener(['curtsy'], rand([['stab', 3], ['vanish', 1], ['curtsy', 1]])) },
 
   // ---------- elites ----------
-  { id: 'faceless_herald', name: 'The Faceless Herald', tier: 'elite', hp: [178, 185], art: 'herald', size: 'l',
+  { id: 'faceless_herald', name: 'The Faceless Herald', tier: 'elite', hp: [190, 197], art: 'herald', size: 'l',
     lore: 'It announces the King. It has been announcing him for three hundred years.',
     init(g, f) { g.apply(null, g.p, 'herald', 1); },
     hooks: { selfDied(g) { delete g.p.st.herald; } },
@@ -76,7 +76,7 @@ R.add('foe', [
       edict: { name: 'Edict', atk: 32 },
     },
     next: cycle('decree', 'trumpet', 'edict', 'trumpet') },
-  { id: 'ossuary_knight', name: 'Ossuary Knight', tier: 'elite', hp: [180, 187], art: 'ossuary', size: 'l',
+  { id: 'ossuary_knight', name: 'Ossuary Knight', tier: 'elite', hp: [192, 199], art: 'ossuary', size: 'l',
     lore: 'Assembled from the bones of the King\'s guard. All of them.',
     init(g, f) { g.apply(null, f, 'reassemble', 1); },
     onDying(g, f) { if (f.st.reassemble) { delete f.st.reassemble; f.hp = Math.ceil(f.maxHp / 2); f.block = 0; f.st = {}; g.fx('text', { uid: f.uid, msg: 'Reassembles!', col: 'grey' }); g.apply(null, f, 'might', 3); } },
@@ -86,7 +86,7 @@ R.add('foe', [
       rattle: { name: 'Death Rattle', atk: 7, hits: 3 },
     },
     next: cycle('cleave', 'bonewall', 'rattle') },
-  { id: 'gloamhound_alpha', name: 'Gloamhound Alpha', tier: 'elite', hp: [110, 115], art: 'alpha', size: 'l',
+  { id: 'gloamhound_alpha', name: 'Gloamhound Alpha', tier: 'elite', hp: [119, 124], art: 'alpha', size: 'l',
     lore: 'The dusk has dogs. This is the one the others obey.',
     init(g, f) { if (!f.mem.spawned) { f.mem.spawned = true; g.spawn('gloamhound', {}); g.spawn('gloamhound', { at: 0 }); } },
     moves: {

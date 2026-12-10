@@ -37,6 +37,15 @@ export function resume() {
   return true;
 }
 
+// ---------- what each road pays ----------
+// The harder the fight, the better the loot: a chest is free, so an elite must beat it, and more so each act.
+const RELIC_ODDS = { // [common, uncommon, rare] for acts I, II, III
+  chest: [[60, 33, 7], [55, 35, 10], [50, 38, 12]],
+  elite: [[35, 45, 20], [25, 45, 30], [15, 45, 40]],
+};
+const RELIC_PRICE = { common: 150, uncommon: 225, rare: 300, shop: 180 };
+const relicRarity = (from, stream = G.run.rng.reward) => rng.weighted(stream, RELIC_ODDS[from][Math.min(3, G.run.act) - 1].map((w, i) => [['common', 'uncommon', 'rare'][i], w]));
+
 // ---------- helpers ----------
 /** Jot something down on the current floor's line in the run history. */
 function note(...x) { const r = G.run, l = r && r.pos && r.hist && r.hist[r.hist.length - 1]; if (l) (l.g ||= []).push(x); }
@@ -80,7 +89,7 @@ function startAct(n) {
   r.visited = [];
   r.visitedAct = n;
   r.bossId = rng.pick(r.rng.map, A.bosses);
-  r.cnt.fights = 0; r.cnt.lastEnc = []; r.cnt.lastElite = null;
+  r.cnt.fights = 0; r.cnt.lastEnc = []; r.cnt.lastElite = null; r.cnt.q = null;
   r.screen = { type: 'actIntro' };
 }
 
@@ -95,19 +104,29 @@ export function enterNode(node) {
   if (!ok) return;
   r.pos = node.boss ? { boss: true, r: node.r, c: node.c } : { r: node.r, c: node.c };
   r.stats.floors++;
-  const t = node.boss ? 'boss' : node.type;
+  let t = node.boss ? 'boss' : node.type;
+  const q = t === 'event';
+  if (q) t = whatIsIt();
   r.after = null;
-  (r.hist ||= []).push({ a: r.act, n: r.stats.floors, t });
+  (r.hist ||= []).push({ a: r.act, n: r.stats.floors, t, ...(q && t !== 'event' ? { q: 1 } : {}) });
   if (t === 'fight') startFight(pickEncounter('normal'), 'normal');
   else if (t === 'elite') startFight(pickEncounter('elite'), 'elite');
   else if (t === 'boss') startFight({ id: r.bossId, foes: [r.bossId] }, 'boss');
   else if (t === 'rest') r.screen = { type: 'rest', done: false };
   else if (t === 'shop') r.screen = { type: 'shop', stock: makeShop() };
-  else if (t === 'treasure') r.screen = { type: 'treasure', relic: randomRelicId(rng.weighted(r.rng.reward, [['common', 50], ['uncommon', 35], ['rare', 15]])), opened: false };
+  else if (t === 'treasure') r.screen = { type: 'treasure', relic: randomRelicId(relicRarity('chest')), opened: false };
   else if (t === 'event') r.screen = { type: 'event', id: pickEvent(), page: 'start' };
   else if (t === 'shrine') r.screen = { type: 'event', id: 'shrine_' + r.char, page: 'start' };
   if (r.screen.type === 'event') r.hist[r.hist.length - 1].e = r.screen.id;
   save();
+}
+
+/** A ? room is usually a story, but not always. Each surprise grows likelier until it happens. */
+function whatIsIt() {
+  const r = G.run, q = (r.cnt.q ||= { fight: 10, shop: 3, treasure: 2 }), step = { fight: 10, shop: 3, treasure: 2 };
+  const t = rng.weighted(r.rng.event, [...Object.entries(q), ['event', Math.max(0, 100 - q.fight - q.shop - q.treasure)]]);
+  for (const k in step) q[k] = k === t ? step[k] : q[k] + step[k];
+  return t;
 }
 
 function pickEncounter(kind) {
@@ -167,14 +186,17 @@ function onWin() {
   // equipment state lives on run.equip; relic data persists in run.relics
   G.battle = null; r.battle = null;
   const items = [];
-  const goldN = kind === 'boss' ? rng.ri(r.rng.reward, 95, 105) : kind === 'elite' ? rng.ri(r.rng.reward, 25, 35) : rng.ri(r.rng.reward, 10, 20);
+  const ea = 5 * (Math.min(3, r.act) - 1);
+  const goldN = kind === 'boss' ? rng.ri(r.rng.reward, 95, 105) : kind === 'elite' ? rng.ri(r.rng.reward, 25 + ea, 35 + ea) : rng.ri(r.rng.reward, 10, 20);
   items.push({ t: 'gold', n: goldAmt(goldN) });
   if (kind !== 'boss' || !ACTS[r.act - 1].final) items.push({ t: 'cards', options: cardChoices(kind) });
   if (kind === 'elite') {
-    if (!r.screen.event && rng.chance(r.rng.reward, 0.3)) items.push({ t: 'equip', id: randomEquipId() });
-    else items.push({ t: 'relic', id: randomRelicId(rng.weighted(r.rng.reward, [['common', 50], ['uncommon', 33], ['rare', 17]])) });
-    if (r.omens.includes('elite_hunt')) items.push({ t: 'relic', id: randomRelicId('common') });
+    const first = randomRelicId(relicRarity('elite'));
+    items.push({ t: 'relic', id: first });
+    if (r.omens.includes('elite_hunt')) items.push({ t: 'relic', id: randomRelicId('common', [first]) });
+    if (rng.chance(r.rng.reward, 0.2)) items.push({ t: 'equip', id: randomEquipId() });
   }
+  if (r.screen.bonus) items.push({ t: 'relic', id: randomRelicId(r.screen.bonus) });
   const dc = r.cnt.draughtChance;
   if (kind !== 'boss' && rng.ri(r.rng.reward, 1, 100) <= dc) { items.push({ t: 'draught', id: randomDraughtId() }); r.cnt.draughtChance = Math.max(10, r.cnt.draughtChance - 10); }
   else r.cnt.draughtChance = Math.min(80, r.cnt.draughtChance + 10);
@@ -219,7 +241,7 @@ function neutralPool(rarity) { return R.all('card').filter((c) => c.char === 'an
 
 export function rollCard(kind, exclude = new Set()) {
   const r = G.run;
-  let w = kind === 'elite' ? [['common', 50], ['uncommon', 40], ['rare', 10]] : kind === 'boss' ? [['rare', 1]] : [['common', 60], ['uncommon', 34], ['rare', 6]];
+  let w = kind === 'elite' ? [['common', 46], ['uncommon', 42], ['rare', 12]] : kind === 'boss' ? [['rare', 1]] : [['common', 60], ['uncommon', 34], ['rare', 6]];
   if (kind !== 'boss') w = w.map(([k, v]) => [k, k === 'rare' ? v + r.cnt.rarePity : k === 'common' ? Math.max(5, v - r.cnt.rarePity) : v]);
   const rarity = rng.weighted(r.rng.reward, w);
   if (rarity === 'rare') r.cnt.rarePity = 0; else if (rarity === 'common') r.cnt.rarePity = Math.min(25, r.cnt.rarePity + 1);
@@ -247,17 +269,24 @@ export function classCards(rarity, n) {
 }
 
 function ownedRelic(id) { return G.run.relics.some((x) => x.id === id); }
-export function randomRelicId(rarity) {
+export function randomRelicId(rarity, not = []) {
   const r = G.run, locked = lockedIds(r.char);
-  let pool = R.all('relic').filter((d) => d.rarity === rarity && (!d.char || d.char === r.char) && !ownedRelic(d.id) && !locked.has(d.id));
-  if (!pool.length) pool = R.all('relic').filter((d) => ['common', 'uncommon', 'rare'].includes(d.rarity) && (!d.char || d.char === r.char) && !ownedRelic(d.id));
+  let pool = R.all('relic').filter((d) => d.rarity === rarity && (!d.char || d.char === r.char) && !ownedRelic(d.id) && !locked.has(d.id) && !not.includes(d.id));
+  if (!pool.length) pool = R.all('relic').filter((d) => ['common', 'uncommon', 'rare'].includes(d.rarity) && (!d.char || d.char === r.char) && !ownedRelic(d.id) && !not.includes(d.id));
   if (!pool.length) return 'blood_vial';
   return rng.pick(r.rng.reward, pool).id;
 }
 const randomRelic = randomRelicId;
 function bossRelicChoices() {
   const pool = R.all('relic').filter((d) => d.rarity === 'boss' && !ownedRelic(d.id));
-  return rng.sample(G.run.rng.reward, pool, 3).map((d) => d.id);
+  // always a real choice: one that gives energy at a price, one with no price at all, and one wild card
+  const s = G.run.rng.reward, out = [];
+  for (const set of [pool.filter((d) => d.mods && d.mods.baseEnergy), pool.filter((d) => d.safe), pool]) {
+    const left = set.filter((d) => !out.includes(d.id));
+    if (left.length) out.push(rng.pick(s, left).id);
+  }
+  while (out.length < Math.min(3, pool.length)) out.push(rng.pick(s, pool.filter((d) => !out.includes(d.id))).id);
+  return rng.shuffle(s, out);
 }
 export function randomEquipId(exclude = []) {
   const r = G.run;
@@ -338,8 +367,9 @@ export function proceed() {
       const opts = pickable(q.mode);
       if (!opts.length) return proceed();
       r.screen = { type: 'pick', mode: q.mode, n: Math.min(q.n, opts.length) };
-    } else if (q.type === 'offer') r.screen = { type: 'offer', cards: q.cards };
-    else if (q.type === 'fight') { startFight({ id: q.foes.join('+'), foes: q.foes }, q.elite ? 'elite' : 'normal', { event: true }); }
+    } else if (q.type === 'spoils') r.screen = { type: 'reward', kind: 'find', items: q.items };
+    else if (q.type === 'offer') r.screen = { type: 'offer', cards: q.cards };
+    else if (q.type === 'fight') { startFight(q.foes ? { id: q.foes.join('+'), foes: q.foes } : pickEncounter(q.elite ? 'elite' : 'normal'), q.elite ? 'elite' : 'normal', { event: true, bonus: q.bonus }); }
     save();
     return;
   }
@@ -421,14 +451,14 @@ function makeShop() {
   for (const ra of ['uncommon', 'rare']) { const p = neutralPool(ra); if (p.length) { const d = rng.pick(sr, p); cards.push({ card: mk(d.id), price: priceCard({ id: d.id }) }); } }
   if (cards.length) { const sale = rng.ri(sr, 0, cards.length - 1); cards[sale].price = Math.round(cards[sale].price / 2); cards[sale].sale = true; }
   const relics = [];
-  const rr = [rng.weighted(sr, [['common', 50], ['uncommon', 35], ['rare', 15]]), rng.weighted(sr, [['common', 40], ['uncommon', 40], ['rare', 20]])];
+  const rr = [0, 1].map(() => rng.weighted(sr, [['common', 50], ['uncommon', 38], ['rare', 12]]));
   const seen = new Set();
-  for (const ra of rr) { const id = randomRelicId(ra); if (seen.has(id)) continue; seen.add(id); relics.push({ id, price: vary(sr, ra === 'rare' ? 290 : ra === 'uncommon' ? 230 : 160) }); }
+  for (const ra of rr) { const id = randomRelicId(ra, [...seen]); if (seen.has(id)) continue; seen.add(id); relics.push({ id, price: vary(sr, RELIC_PRICE[R.relic(id).rarity] || 150) }); }
   const shopRelics = R.all('relic').filter((d) => d.rarity === 'shop' && !ownedRelic(d.id));
-  if (shopRelics.length) relics.push({ id: rng.pick(sr, shopRelics).id, price: vary(sr, 190) });
+  if (shopRelics.length) relics.push({ id: rng.pick(sr, shopRelics).id, price: vary(sr, RELIC_PRICE.shop) });
   const equip = [];
-  const e1 = randomEquipId(); equip.push({ id: e1, price: vary(sr, 150) });
-  const e2 = randomEquipId([e1]); if (e2 !== e1) equip.push({ id: e2, price: vary(sr, 150) });
+  const e1 = randomEquipId(); equip.push({ id: e1, price: vary(sr, R.equip(e1).price || 150) });
+  const e2 = randomEquipId([e1]); if (e2 !== e1) equip.push({ id: e2, price: vary(sr, R.equip(e2).price || 150) });
   const draughts = [0, 1, 2].map(() => ({ id: randomDraughtId(sr), price: vary(sr, 60) }));
   const removeCost = gm('removeCost', 75 + 25 * r.cnt.removes);
   return { cards, relics, equip, draughts, remove: { price: removeCost, used: false } };
@@ -474,11 +504,25 @@ export function eventApi() {
     addCard: (id) => addCard(mk(id)),
     addCurse: () => addCurse(),
     relic: (x) => gainRelic(R.has('relic', x || '') ? x : randomRelicId(x || rng.weighted(r.rng.event, [['common', 55], ['uncommon', 33], ['rare', 12]]))),
-    equip: () => equipItem(randomEquipId()),
-    draught: () => { if (canTakeDraught()) r.draughts.push(randomDraughtId(r.rng.event)); },
+    // an empty slot is filled at once; otherwise you choose whether to swap
+    equip: () => {
+      const free = R.all('equip').filter((d) => !r.equip[d.slot]);
+      if (free.length) equipItem(rng.pick(r.rng.event, free).id); else r.queue.push({ type: 'spoils', items: [{ t: 'equip', id: randomEquipId() }] });
+    },
+    relicBetween: (...odds) => gainRelic(randomRelicId(rng.weighted(r.rng.event, odds))),
+    /** something precious is taken from you: a random upgraded or uncommon-or-better card */
+    loseCard: () => {
+      const good = r.deck.filter((c) => c.up || ['uncommon', 'rare'].includes(R.card(c.id).rarity)), pool = good.length ? good : pickable('remove');
+      if (pool.length) applyPick('remove', [rng.pick(r.rng.event, pool).u]);
+    },
+    loseRelic: () => {
+      const pool = r.relics.filter((x) => ['common', 'uncommon'].includes(R.relic(x.id).rarity));
+      if (pool.length) { const x = rng.pick(r.rng.event, pool); r.relics.splice(r.relics.indexOf(x), 1); return x.id; }
+    },
+    draught: () => { const id = randomDraughtId(r.rng.event); if (canTakeDraught()) r.draughts.push(id); else r.queue.push({ type: 'spoils', items: [{ t: 'draught', id }] }); },
     pick: (mode, n) => r.queue.push({ type: 'pick', mode, n }),
     offerCards: (cards) => r.queue.push({ type: 'offer', cards }),
-    fight: (foes, o = {}) => r.queue.push({ type: 'fight', foes, elite: !!o.elite }),
+    fight: (foes, o = {}) => r.queue.push({ type: 'fight', foes, elite: !!o.elite, bonus: o.bonus }),
     rnd: () => rng.rnd(r.rng.event),
     ri: (a, b) => rng.ri(r.rng.event, a, b),
     classCards: (rarity, n) => classCards(rarity, n),

@@ -254,7 +254,7 @@ export function howToSheet() {
     P('n_fight', 'The icon above each enemy shows what it will do next turn. A red number is an attack. Gain [Block] to absorb damage; Block disappears at the start of your next turn.'),
     P('n_event', 'Tap enemies, yourself, relics, equipment and draughts to read what they do. Nothing in this game uses hover.'),
     P('n_hone', 'Equipment charges up during combat. When it glows, tap it to use its active ability.'),
-    P('n_treasure', 'Choose your path on the map. Elites are harder but drop relics. Rest sites heal you or upgrade a card. Defeat the boss at the end of each act.'),
+    P('n_treasure', 'Choose your path on the map. Elites hit hard, but they always drop a relic, and better ones the deeper you go. A <b>?</b> can be a gift, a gamble, a trap or an ambush. Rest sites heal you or upgrade a card. Defeat the boss at the end of each act.'),
     P('n_boss', 'Death is permanent. Each run earns <b>Bond</b> with your character, which unlocks new cards and relics. Winning unlocks harder <b>Vigils</b>.')));
 }
 
@@ -359,7 +359,7 @@ export function runSheet(e) {
         const what = f.f ? foeNames(f.f) : f.e && R.has('event', f.e) ? R.event(f.e).title : '';
         const gains = (f.g || []).filter(([k]) => say[k]);
         out.append(h('div', { class: 'lrow' }, h('div', { class: 'socket' }, icon('n_' + f.t)),
-          h('div', { class: 'grow' }, h('b', null, `${f.n}. ${what || NAME[f.t]}`), what ? h('div', { class: 'dim' }, NAME[f.t]) : null,
+          h('div', { class: 'grow' }, h('b', null, `${f.n}. ${what || NAME[f.t]}`), what || f.q ? h('div', { class: 'dim' }, (f.q ? '? · ' : '') + NAME[f.t]) : null,
             gains.length ? h('div', { class: 'gains' }, gains.map(([k, ...a]) => h('div', { class: k === 'x' ? 'lost' : '' }, say[k](...a)))) : null),
           f.h !== undefined ? h('div', { class: 'dim' }, `${Math.max(0, f.h)} HP`) : null));
       }

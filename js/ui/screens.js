@@ -184,7 +184,7 @@ export function renderMap(root, go) {
       return;
     }
     if (moving) return;
-    const enter = () => { r.visitedAct = r.act; r.visited = [...visited, ...(n.boss ? [] : [`${n.r},${n.c}`])]; Run.enterNode(n); go(); };
+    const enter = () => { r.visitedAct = r.act; r.visited = [...visited, ...(n.boss ? [] : [`${n.r},${n.c}`])]; Run.enterNode(n); go(); const t = G.run.screen.type; if (n.type === 'event' && SURPRISE[t]) toast(SURPRISE[t]); };
     if ((window.__speed || 1) <= 0.05) { enter(); return; }
     // your wanderer walks the path, then the dark closes over the place they reached
     moving = true;
@@ -221,7 +221,7 @@ export function renderReward(root, go) {
     let ic, label, sub = '', desc = '', cls = '';
     if (it.t === 'gold') { ic = icon('coin'); label = `${it.n} Gold`; cls = 'gold'; }
     else if (it.t === 'cards') { ic = icon('cards'); label = 'Add a card'; sub = `Choose 1 of ${it.options.length}`; cls = 'cards'; }
-    else if (it.t === 'relic') { const d = R.relic(it.id); ic = itemIcon('relic', it.id, d.art); label = d.name; sub = 'Relic'; desc = d.text; cls = d.rarity; }
+    else if (it.t === 'relic') { const d = R.relic(it.id); ic = itemIcon('relic', it.id, d.art); label = d.name; sub = `${{ common: 'Common', uncommon: 'Uncommon', rare: 'Rare', boss: 'Boss', shop: 'Shop' }[d.rarity] || ''} relic`; desc = d.text; cls = d.rarity; }
     else if (it.t === 'equip') { const d = R.equip(it.id); ic = itemIcon('equip', it.id, d.art); label = d.name; const cur = G.run.equip[d.slot]; sub = `${d.slot[0].toUpperCase() + d.slot.slice(1)}${cur ? `, replaces ${R.equip(cur.id).name}` : ''}`; desc = `${d.text} Active: ${d.activeText}`; cls = 'uncommon'; }
     else if (it.t === 'draught') { const d = R.draught(it.id); ic = itemIcon('draught', it.id, d.art); label = d.name; sub = Run.canTakeDraught() ? 'Draught' : 'Draught (slots full)'; desc = d.text; }
     else if (it.t === 'bossRelic') { ic = icon('crown'); label = 'Boss relic'; sub = 'Choose 1 of 3'; cls = 'rare'; }
@@ -230,7 +230,7 @@ export function renderReward(root, go) {
     list.append(el);
   });
   stagger([...list.children]);
-  const title = s.kind === 'boss' ? 'The boss falls' : s.kind === 'elite' ? 'Elite slain' : 'Victory';
+  const title = s.kind === 'boss' ? 'The boss falls' : s.kind === 'elite' ? 'Elite slain' : s.kind === 'find' ? 'A find' : 'Victory';
   const leave = h('button', { class: 'btn gold big', onclick: () => {
     const gi = s.items.findIndex((x) => !x.taken && x.t === 'gold');
     if (gi >= 0) Run.claim(gi);
@@ -388,12 +388,13 @@ export function renderTreasure(root, go) {
 }
 
 // ================= event =================
+const SURPRISE = { combat: 'An ambush!', shop: 'A merchant, out here?', treasure: 'A hidden cache!' };
 let evSeen = '';
 export function renderEvent(root, go) {
   const r = G.run, s = r.screen;
   const ev = R.event(s.id);
   const page = ev.pages[s.page];
-  const prop = { altar_thorn: 'ev_altar' }[ev.art] || 'ev_' + ev.art;
+  const prop = ev.prop || { altar_thorn: 'ev_altar' }[ev.art] || 'ev_' + ev.art;
   const choices = h('div', { class: 'choices' });
   page.choices.forEach((ch, i) => {
     const ok = !ch.cond || ch.cond(r, Run.eventApi());
@@ -405,7 +406,7 @@ export function renderEvent(root, go) {
   const text = typeof page.text === 'function' ? page.text(r) : page.text;
   const tall = Math.min(300, window.innerHeight * 0.33);
   root.append(screen('event', ...chrome(),
-    h('div', { class: 'ev-scene' + (evSeen === s.id + r.stats.floors ? '' : ' arriving') }, h('div', { class: 'ev-glow' }), standing(prop, tall, 'ev-prop'), standing(r.char, tall * 0.6, 'ev-hero')),
+    h('div', { class: 'ev-scene' + (evSeen === s.id + r.stats.floors ? '' : ' arriving') }, h('div', { class: 'ev-glow' }), standing(prop, tall * (ev.size || 1), 'ev-prop'), standing(r.char, tall * 0.6, 'ev-hero')),
     h('div', { class: 'panel ev-panel' }, h('h2', null, ev.title), rule(), h('div', { class: 'scroll ev-body' }, h('p', { html: richText(text) }), choices))));
   evSeen = s.id + r.stats.floors;
 }

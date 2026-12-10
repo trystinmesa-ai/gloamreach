@@ -68,7 +68,7 @@ const settle = async () => {
 export async function events() {
   still(); window.__speed = 0.03;
   for (const ev of R.all('event')) for (let i = 0; i < ev.pages.start.choices.length; i++) {
-    const reps = /60%|50%|Roll|Something/.test(ev.pages.start.choices[i].desc || '') ? 5 : 1;
+    const reps = /%|Roll|Something/.test(ev.pages.start.choices[i].desc || '') ? 6 : 1;
     for (let rep = 0; rep < reps; rep++) {
       const ch = ev.shrine || HERO[i % 5], r = fresh(ch, ev.acts ? ev.acts[0] : 2), id = ev.id + '#' + i;
       window.__cur = id; out.at = id;

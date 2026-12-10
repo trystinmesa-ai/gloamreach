@@ -207,7 +207,7 @@ R.add('relic', [
     text: 'Roll 4 dice each turn instead of 3.', mods: { diceCount: (g, v) => v + 1 } },
   { id: 'lucky_knuckle', name: 'Lucky Knuckle', rarity: 'uncommon', char: 'diviner', art: 'knuckle_gold',
     text: 'Pairs also grant 1 energy.', hooks: { fortune(g, d) { if (d.kind === 'pair') g.gainEnergy(1); } } },
-  { id: 'tin_cup', name: 'Tin Cup', rarity: 'common', char: 'diviner', art: 'cup',
+  { id: 'tin_cup', name: 'Tin Cup', rarity: 'uncommon', char: 'diviner', art: 'cup',
     text: 'At end of turn, gain Block equal to the value of your unspent dice.', hooks: { turnEnd(g, d) { if (d.who === g.p) { const s = dice(g).reduce((a, x) => a + x.v, 0); if (s) g.block(g.p, s); } } } },
   { id: 'crow_feather_die', name: "Crow's Die", rarity: 'uncommon', char: 'diviner', art: 'die_black',
     text: 'You can hold 4 [Omen]s, and start each combat with 2.', mods: { maxOmens: (g, v) => v + 1 }, hooks: { combatStart(g) { M(g).omens = 2; } } },

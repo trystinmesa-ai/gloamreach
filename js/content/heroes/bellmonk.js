@@ -182,7 +182,7 @@ R.add('relic', [
   { id: 'cracked_handbell', name: 'Cracked Handbell', rarity: 'starter', char: 'bellmonk', art: 'handbell',
     text: 'The first time the Bell rings each combat, gain 1 energy and 4 Block.',
     hooks: { combatStart(g, d, l) { l.data.rung = false; }, bellRang(g, d, l) { if (!l.data.rung) { l.data.rung = true; g.gainEnergy(1); g.block(g.p, 4); g.fx('relic', { id: 'cracked_handbell' }); } } } },
-  { id: 'prayer_beads', name: 'Prayer Beads', rarity: 'common', char: 'bellmonk', art: 'beads',
+  { id: 'prayer_beads', name: 'Prayer Beads', rarity: 'uncommon', char: 'bellmonk', art: 'beads',
     text: 'Whenever you gain [Cadence], gain 2 Block.',
     hooks: { statusApplied(g, d) { if (d.id === 'cadence' && d.n > 0 && d.tgt === g.p) g.block(g.p, 2); } } },
   { id: 'tuning_fork', name: 'Tuning Fork', rarity: 'rare', char: 'bellmonk', art: 'fork',
