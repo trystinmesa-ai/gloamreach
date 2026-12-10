@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><title>Gloamreach balance lab</title><body style="background:#111;color:#ddd;font:13px monospace"><pre id="o">lab</pre>
+<script type="module">
+// run jobs across worker threads: await lab.go([{ch,vigil,draft,skill}...])
+const N = Math.max(2, (navigator.hardwareConcurrency || 4) - 1);
+const HERO = ['hexwife', 'bellmonk', 'gravecaller', 'twiceborn', 'diviner'];
+const pool = [];
+const ready = [];
+for (let i = 0; i < N; i++) { const w = new Worker('lab.js?' + Date.now(), { type: 'module' }); ready.push(new Promise((r) => { w.onmessage = () => r(); w.onerror = (e) => { console.error('worker', e.message, e.filename, e.lineno); r(); }; })); pool.push(w); }
+const lab = (window.lab = { N, HERO, runs: [], lift: {}, done: 0, total: 0 });
+lab.ready = Promise.all(ready);
+lab.go = async (jobs) => {
+  await lab.ready; lab.runs = []; lab.done = 0; lab.total = jobs.length; lab.t0 = performance.now(); lab.busy = true;
+  let next = 0;
+  await Promise.all(pool.map((w) => new Promise((res) => {
+    const give = () => { if (next >= jobs.length) return res(); w.postMessage({ id: next, ...jobs[next++] }); };
+    w.onmessage = (e) => { if (e.data.out) { lab.runs.push(e.data.out); lab.done++; } give(); };
+    give();
+  })));
+  lab.ms = Math.round(performance.now() - lab.t0); lab.busy = false;
+  return lab.runs;
+};
+lab.jobs = (n, o = {}, heroes = HERO) => { const j = []; for (let i = 0; i < n; i++) for (const ch of heroes) j.push({ ch, lift: lab.lift[ch], ...o }); return j; };
+const pc = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-');
+lab.report = (runs = lab.runs) => {
+  const L = [], err = runs.filter((r) => r.error);
+  runs = runs.filter((r) => !r.error);
+  for (const ch of HERO) { const rs = runs.filter((r) => r.ch === ch); if (!rs.length) continue; const at = (a) => pc(rs.filter((r) => r.act >= a).length, rs.length); L.push(`${ch}: n${rs.length} win ${pc(rs.filter((r) => r.won).length, rs.length)} | reach A2 ${at(2)} A3 ${at(3)} A4 ${at(4)}`); }
+  L.push(`ALL: n${runs.length} win ${pc(runs.filter((r) => r.won).length, runs.length)}`);
+  const g = {}, e = {};
+  for (const r of runs) for (const f of r.fights) { for (const [o, k] of [[g, `A${f.act} ${f.kind}`], [e, `A${f.act} ${f.kind} ${f.foes}`]]) { const x = (o[k] ||= { n: 0, lost: 0, d: 0, h: 0, t: 0 }); x.n++; if (!f.won) x.lost++; x.d += Math.max(0, f.hp0 - f.hp1) / f.max; x.h += f.hp0 / f.max; x.t += f.turns; } }
+  const row = ([k, x]) => `${k}: n${x.n} lost ${pc(x.lost, x.n)} hurt ${pc(x.d, x.n)} hpIn ${pc(x.h, x.n)} turns ${(x.t / x.n).toFixed(1)}`;
+  L.push(...Object.entries(g).sort().map(row));
+  lab.enc = Object.entries(e).sort().map(row).join('\n');
+  if (err.length) L.push('ERRORS ' + err.length + ' ' + err[0].error);
+  const st = runs.filter((r) => r.stuck || r.fights.some((f) => f.stuck)); if (st.length) L.push('stuck ' + st.length + ' ' + st.slice(0, 4).map((r) => r.stuck || r.killer).join(';'));
+  return L.join('\n') + `\n${lab.ms}ms`;
+};
+// progress score of a run: floors, plus a lump for winning
+const score = (r) => r.floors + (r.won ? 8 : 0);
+/** What taking a card did for a run, compared with the runs that were offered it and passed (best measured with draft:'random'). */
+lab.learn = (runs = lab.runs) => {
+  const res = {};
+  for (const ch of HERO) {
+    const t = {}, all = runs.filter((r) => r.ch === ch && !r.error); if (!all.length) continue;
+    for (const r of all) for (const p of r.picks) for (const o of new Set(p.o)) { const x = (t[o] ||= { y: [], n: [] }); (p.k === o ? x.y : x.n).push(score(r) - (r.fAt || 0)); }
+    const m = (a) => a.reduce((s, v) => s + v, 0) / (a.length || 1);
+    res[ch] = Object.fromEntries(Object.entries(t).map(([k, x]) => [k, { take: x.y.length, d: (m(x.y) - m(x.n)) * (x.y.length / (x.y.length + 8)) }]));
+  }
+  return res;
+};
+</script></body>

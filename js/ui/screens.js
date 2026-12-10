@@ -84,7 +84,7 @@ export function renderCharSel(root, go, nav) {
     if (mv > 0) {
       opts.append(h('div', { class: 'vigil' },
         h('button', { class: 'step', 'aria-label': 'Lower', onclick: () => { selVigil = Math.max(0, selVigil - 1); draw(); } }, glyph('back')),
-        h('button', { class: 'v', onclick: () => sheet('Vigil', h('div', { class: 'list' }, VIGILS.map((v) => h('div', { class: 'lrow' + (v.n <= selVigil ? '' : ' locked') }, h('div', null, h('b', null, `Vigil ${v.n}`), h('div', null, v.text)))))) }, selVigil ? `Vigil ${selVigil}` : 'No Vigil'),
+        h('button', { class: 'v', onclick: () => sheet('Vigil', h('div', { class: 'list' }, h('p', { class: 'dim' }, 'Win to unlock the next Vigil. Each adds one rule on top of all the ones before it.'), VIGILS.map((v) => h('div', { class: 'lrow' + (v.n <= selVigil ? '' : ' locked') }, h('div', null, h('b', null, `Vigil ${v.n} · ${v.name}`), h('div', null, v.text)))))) }, selVigil ? `Vigil ${selVigil} · ${VIGILS[selVigil - 1].name}` : 'No Vigil'),
         h('button', { class: 'step', 'aria-label': 'Higher', onclick: () => { selVigil = Math.min(mv, selVigil + 1); draw(); } }, glyph('fwd'))));
     }
     if (omensUnlocked()) for (const o of OMENS) opts.append(h('button', { class: 'omen' + (selOmens.has(o.id) ? ' on' : ''), onclick: () => { selOmens.has(o.id) ? selOmens.delete(o.id) : selOmens.add(o.id); draw(); toast(o.text); } }, o.name));

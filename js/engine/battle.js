@@ -4,6 +4,8 @@ import { R, cardDef, cardVals, baseCost } from './registry.js';
 import * as rng from '../core/rng.js';
 
 export const MAX_HAND = 10;
+// These guard (or hurt) you while enemies act, so they wear off after the enemy turn, not before it.
+const LATE = ['exposed', 'veil'];
 
 export class Battle {
   /** @param run the run object (relics, equipment, deck…); @param s serialisable battle state */
@@ -102,9 +104,10 @@ export class Battle {
     const vig = this.run.vigil || 0;
     let hp = Array.isArray(def.hp) ? rng.ri(this.rng, def.hp[0], def.hp[1]) : def.hp;
     const tier = def.tier || 'normal';
-    if (tier === 'normal' && vig >= 2) hp = Math.round(hp * 1.1);
-    if (tier === 'elite' && vig >= 1) hp = Math.round(hp * 1.12);
+    if (tier === 'normal' && vig >= 7) hp = Math.round(hp * 1.12);
+    if (tier === 'elite' && vig >= 3) hp = Math.round(hp * 1.12);
     if (tier === 'boss' && vig >= 4) hp = Math.round(hp * 1.1);
+    if (def.final && vig >= 10) hp = Math.round(hp * 1.1);
     if (opts.hp) hp = opts.hp;
     // drop long-dead minions so endless summoners don't grow the foe list forever
     if (opts.at === undefined) this.s.foes = this.s.foes.filter((x) => !(x.dead && x.minion));
@@ -114,6 +117,7 @@ export class Battle {
     };
     if (opts.at !== undefined) this.s.foes.splice(opts.at, 0, f); else this.s.foes.push(f);
     if (def.init) def.init(this, f);
+    if (vig >= 9 && tier !== 'normal') { f.st.sigil = (f.st.sigil || 0) + 1; f.block = (f.block || 0) + 15; }
     if (this.s.phase !== 'start') {
       f.move = this.chooseMove(f);
       this.fx('spawn', { uid: f.uid });
@@ -141,7 +145,7 @@ export class Battle {
     const s = this.s, p = s.p;
     s.turn++;
     s.phase = 'player';
-    if (!this.has(p, 'bulwark')) p.block = 0;
+    if (!this.has(p, 'bulwark')) p.block = Math.min(p.block, this.mod('keepBlock', 0, {}));
     s.cnt.turnCards = s.cnt.turnAtk = s.cnt.turnSkill = s.cnt.turnPow = s.cnt.hpLostTurn = 0;
     s.lastType = null;
     s.energy = Math.max(0, this.mod('turnEnergy', s.baseEnergy, { turn: s.turn }));
@@ -175,7 +179,7 @@ export class Battle {
     s.hand = keep;
     for (const c of s.hand) if (c.tmp) delete c.tmp.retain;
     for (const c of s.hand.concat(s.disc, s.draw)) if (c.tmp && c.tmp.turnOnly) delete c.tmp;
-    this.tickStatuses(p);
+    this.tickStatuses(p, LATE);
     this.emit('afterTurnEnd', { who: p });
     if (this.isOver()) return true;
     this.foeTurn();
@@ -185,9 +189,11 @@ export class Battle {
   foeTurn() {
     const s = this.s;
     s.phase = 'foes';
+    const late = LATE.filter((id) => this.has(s.p, id)); // ones gained during this enemy turn last through the next
     for (const f of s.foes.slice()) {
       if (f.dead || this.isOver()) continue;
       f.block = this.has(f, 'stoneskin') ? f.block : 0;
+      if (this.has(f, 'veil')) { f.st.veil--; if (f.st.veil <= 0) delete f.st.veil; }
       this.emit('foeTurnStart', { who: f });
       if (f.dead) continue;
       if (this.has(f, 'stun')) { this.fx('text', { uid: f.uid, msg: 'Stunned', col: 'grey' }); }
@@ -195,14 +201,16 @@ export class Battle {
       if (this.isOver()) return;
       this.emit('turnEnd', { who: f });
       if (this.isOver()) return;
-      this.tickStatuses(f);
+      this.tickStatuses(f, ['veil']);
     }
+    for (const id of late) if (s.p.st[id]) { s.p.st[id]--; if (s.p.st[id] <= 0) delete s.p.st[id]; }
     for (const f of this.foes) f.move = this.chooseMove(f);
     if (!this.isOver()) this.startTurn();
   }
 
-  tickStatuses(ent) {
+  tickStatuses(ent, skip = []) {
     for (const id of Object.keys(ent.st)) {
+      if (skip.includes(id)) continue;
       if (!R.has('status', id)) continue;
       const def = R.status(id);
       if (def.temp) delete ent.st[id];
@@ -244,8 +252,7 @@ export class Battle {
     let v = typeof m.atk === 'function' ? m.atk(this, f) : m.atk;
     const vig = this.run.vigil || 0;
     const tier = R.foe(f.id).tier || 'normal';
-    if (vig >= 8) v = Math.ceil(v * 1.1);
-    if (tier === 'boss' && vig >= 4) v += 1;
+    if ((tier === 'normal' && vig >= 2) || (tier === 'elite' && vig >= 3) || (tier === 'boss' && vig >= 4)) v = Math.ceil(v * 1.1);
     return v;
   }
   scaleBlk(v) { return v; }

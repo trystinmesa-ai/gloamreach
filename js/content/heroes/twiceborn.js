@@ -2,7 +2,7 @@ import * as rng from '../../core/rng.js';
 // Ysolde, the Twice-Born — two-faced cards (Light / Shade), Flip, Radiance, Penance, Shards.
 import { R } from '../../engine/registry.js';
 
-export const maxRefl = (g) => g.mod('maxRefl', 4);
+export const maxRefl = (g) => g.mod('maxRefl', 3);
 
 export function flipCard(g, c, free = false) {
   const d = R.card(c.id);
@@ -22,7 +22,7 @@ R.add('char', [{
   starter: ['gleam_cut', 'gleam_cut', 'gleam_cut', 'gleam_cut', 'halo_ward', 'halo_ward', 'halo_ward', 'halo_ward', 'glance', 'judgement'],
   relic: 'split_mirror',
   unlock: { text: 'Reach Act III with any character.', key: 'act3' },
-  passive: { name: 'Mirrorborn', text: 'Gain 2 [Reflection] each turn (max 4). Whenever you [Flip] a card, gain 2 Block.' },
+  passive: { name: 'Mirrorborn', text: 'Gain 2 [Reflection] each turn (max 3). Whenever you [Flip] a card, gain 1 Block.' },
   setup(g) { g.p.mech = { refl: 0 }; },
   actions: {
     flip(g, u) {
@@ -40,7 +40,7 @@ R.add('char', [{
       g.s.flags.flips = 0;
       g.p.mech.refl = Math.min(maxRefl(g), g.p.mech.refl + g.mod('reflGain', 2));
     },
-    flipped(g) { g.block(g.p, g.mod('flipBlock', 2)); },
+    flipped(g) { g.block(g.p, g.mod('flipBlock', 1)); },
     hpLost(g, d) { if (d.tgt === g.p && d.self) g.apply(g.p, g.p, 'penance', d.n); },
   },
 }]);
@@ -75,12 +75,12 @@ R.add('card', [
   C({ id: 'gleam_cut', rarity: 'starter', art: 'blade_split', faces: [
     { name: 'Gleaming Cut', type: 'attack', cost: 1, target: 'enemy', v: { dmg: 5 }, up: { dmg: 7 }, text: 'Deal {dmg} damage. Gain 1 [Radiance].',
       play(g, c, t, V) { g.attack(g.p, t, V.dmg, { card: c }); g.apply(g.p, g.p, 'radiance', 1); } },
-    { name: 'Hollow Cut', type: 'attack', cost: 1, target: 'enemy', v: { dmg: 8 }, up: { dmg: 11 }, text: 'Lose 1 HP. Deal {dmg} damage.',
+    { name: 'Hollow Cut', type: 'attack', cost: 1, target: 'enemy', v: { dmg: 7 }, up: { dmg: 10 }, text: 'Lose 1 HP. Deal {dmg} damage.',
       play(g, c, t, V) { g.loseHp(g.p, 1, { self: true }); g.attack(g.p, t, V.dmg, { card: c }); } },
   ] }),
   C({ id: 'halo_ward', rarity: 'starter', art: 'halo', faces: [
-    { name: 'Halo', type: 'skill', cost: 1, target: 'none', v: { blk: 6 }, up: { blk: 9 }, text: 'Gain {blk} Block.', play(g, c, t, V) { g.block(g.p, V.blk, { card: c }); } },
-    { name: 'Umbra', type: 'skill', cost: 1, target: 'none', v: { blk: 4 }, up: { blk: 6 }, text: 'Gain {blk} Block. Draw 1.', play(g, c, t, V) { g.block(g.p, V.blk, { card: c }); g.draw(1); } },
+    { name: 'Halo', type: 'skill', cost: 1, target: 'none', v: { blk: 5 }, up: { blk: 8 }, text: 'Gain {blk} Block.', play(g, c, t, V) { g.block(g.p, V.blk, { card: c }); } },
+    { name: 'Umbra', type: 'skill', cost: 1, target: 'none', v: { blk: 3 }, up: { blk: 5 }, text: 'Gain {blk} Block. Draw 1.', play(g, c, t, V) { g.block(g.p, V.blk, { card: c }); g.draw(1); } },
   ] }),
   C({ id: 'glance', rarity: 'starter', art: 'eye_mirror', faces: [
     { name: 'Glance', type: 'skill', cost: 1, target: 'none', v: { d: 2 }, up: { d: 3 }, text: 'Draw {d} cards.', play(g, c, t, V) { g.draw(V.d); } },
@@ -200,5 +200,5 @@ R.add('relic', [
   { id: 'sunstone', name: 'Sunstone', rarity: 'rare', char: 'twiceborn', art: 'sunstone',
     text: 'Whenever you Consume [Radiance], gain 1 energy.', hooks: { statusConsumed(g, d) { if (d.id === 'radiance' && d.tgt === g.p) g.gainEnergy(1); } } },
   { id: 'twin_lockets', name: 'Twin Lockets', rarity: 'uncommon', char: 'twiceborn', art: 'lockets',
-    text: 'Flipping a card gives 4 Block instead of 2.', mods: { flipBlock: (g, v) => v + 2 } },
+    text: 'Flipping a card gives 2 more Block.', mods: { flipBlock: (g, v) => v + 2 } },
 ]);

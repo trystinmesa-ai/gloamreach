@@ -25,7 +25,7 @@ export const GLOSSARY = {
   Surge: 'Gain extra energy next turn.',
   Insight: 'Draw extra cards next turn.',
   Shroud: 'Gain Block at the start of each turn.',
-  Hex: 'A curse that does nothing alone. Reap and other cards Consume it. When a Hexed enemy dies, its Hex spreads to all enemies.',
+  Hex: 'A curse that does nothing alone. Reap and other cards Consume it. Consuming it gives Bramble 2 Block for every 3. When a Hexed enemy dies, its Hex spreads to all enemies.',
   Consume: 'Remove stacks of a status to fuel an effect.',
   Wither: 'Attacks deal 1 less damage per stack. Decreases by 1 each turn.',
   Glyph: 'Orrin\'s cards are Root, Gale or Ember.',
@@ -37,7 +37,7 @@ export const GLOSSARY = {
   Summon: 'Raise a Thrall (max 4).',
   Sacrifice: 'Destroy your front Thrall for an effect.',
   Flip: 'Turn a two-faced card to its other face. Costs 1 Reflection.',
-  Reflection: 'Spent to Flip cards. Gain 2 each turn (max 4).',
+  Reflection: 'Spent to Flip cards. Gain 2 each turn (max 3).',
   Light: 'The radiant face of a two-faced card.',
   Shade: 'The shadow face of a two-faced card.',
   Radiance: 'Stacks on Ysolde. Some cards release it as damage or Block.',
@@ -46,7 +46,7 @@ export const GLOSSARY = {
   Die: 'Marrow rolls 3 knucklebones each turn. Cards spend them; value matters.',
   Spend: 'Use up a die from the tray.',
   Omen: 'Spend to reroll a die. Gain 1 each turn (max 3).',
-  Fortune: 'Rolling a pair grants 4 Block. Triples grant 1 energy and draw 2.',
+  Fortune: 'Rolling a pair grants 5 Block. Triples grant 1 energy and draw 2.',
   Wound: 'An unplayable status card.',
 };
 

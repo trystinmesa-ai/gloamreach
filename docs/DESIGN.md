@@ -114,7 +114,8 @@ Design rules for content:
 - **Acts**: 1 *The Mirewood* (drowned forest, fungus, teal/green), 2 *The Sunken Cloister* (flooded abbey,
   candlelight, indigo/violet), 3 *The Hollow Crown* (buried capital, embers, gold/crimson), finale
   *The Gloam Heart* fought at the end of Act 3.
-- **Map**: 7 columns × 12 rows + boss, 6 starting paths that branch and merge. Node types:
+- **Map**: 7 columns × 12 rows + boss, 6 starting paths that branch and merge. Campfires appear mid-act but never on every road;
+  there is always an elite-free road and a greedy one. Node types:
   Fight, Elite, Event (?), Shop, Rest (campfire), Treasure, Boss, and **Shrine** (character-specific special).
   Rules: row 1 fights; elites from row 5; treasure on row 7; rest on row 12; no rest/shop twice in a row.
 - **Rewards**: gold, choice of 3 cards (or skip), sometimes draughts; elites add a relic or equipment;
@@ -133,7 +134,8 @@ equipment means choosing what to replace — a recurring build decision distinct
 - **Unlocks**: characters (see 4.x), extra cards and relics per character (*Bond* tiers earned by playing that
   character), and new events.
 - **Vigils 1–10**: each win at Vigil N unlocks N+1 for that character. Each Vigil adds one rule
-  (tougher elites, less healing, a starting curse, etc.) on top of all lower ones.
+  on top of all lower ones; the list is `VIGILS` in js/content/acts.js. Target: the base game takes a few tries, Vigil 10 is
+  rare but possible for every character, and no card, relic or build wins by itself.
 - **Omens**: optional challenge modifiers unlocked by wins, toggled at run start.
 - Permadeath: the save is deleted when a run ends. Saves preserve the run; they never offer an undo.
 

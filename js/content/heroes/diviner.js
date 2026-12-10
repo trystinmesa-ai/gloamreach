@@ -51,7 +51,7 @@ function fortune(g) {
   for (const d of dice(g)) counts[d.v] = (counts[d.v] || 0) + 1;
   const best = Math.max(0, ...Object.values(counts));
   if (best >= 3) { g.fx('text', { uid: 'p', msg: 'Triple!', col: 'gold' }); g.gainEnergy(1); g.draw(2); g.emit('fortune', { kind: 'triple' }); }
-  else if (best === 2) { g.fx('text', { uid: 'p', msg: 'Pair!', col: 'gold' }); g.block(g.p, g.mod('pairBlock', 4)); g.emit('fortune', { kind: 'pair' }); }
+  else if (best === 2) { g.fx('text', { uid: 'p', msg: 'Pair!', col: 'gold' }); g.block(g.p, g.mod('pairBlock', 5)); g.emit('fortune', { kind: 'pair' }); }
 }
 
 export function rollTray(g) {
@@ -64,14 +64,14 @@ export function rollTray(g) {
 }
 
 R.add('char', [{
-  id: 'diviner', name: 'Marrow', title: 'the Bone Diviner', hp: 68, gold: 99,
+  id: 'diviner', name: 'Marrow', title: 'the Bone Diviner', hp: 70, gold: 99,
   color: '#d9a7c7', dark: '#3a2236',
   blurb: 'Rolls three knucklebones each turn. Cards spend dice and scale with their value. Pairs and triples bring Fortune.',
   lore: 'Marrow reads the bones for anyone who can pay, and she is never wrong, because she decides what the bones say. The Gloam Heart owes her a debt, she claims, and she has come to collect it in person.',
   starter: ['knuckle_strike', 'knuckle_strike', 'knuckle_strike', 'knuckle_strike', 'bone_shield', 'bone_shield', 'bone_shield', 'bone_shield', 'cast_bones', 'read_bones'],
   relic: 'loaded_bones',
   unlock: { text: 'Win a run with any character.', key: 'win' },
-  passive: { name: 'Fortune', text: 'Roll 3 [Die] each turn. A pair grants 4 Block; triples grant 1 energy and draw 2. Spend an [Omen] to reroll a die.' },
+  passive: { name: 'Fortune', text: 'Roll 3 [Die] each turn. A pair grants 5 Block; triples grant 1 energy and draw 2. At end of turn, gain Block equal to your highest unspent die.' },
   setup(g) { g.p.mech = { dice: [], omens: 1, n: 0 }; },
   actions: {
     reroll(g, id) {
@@ -86,6 +86,7 @@ R.add('char', [{
     },
   },
   hooks: {
+    turnEnd(g, d) { if (d.who !== g.p) return; const hi = Math.max(0, ...dice(g).map((x) => x.v)); if (hi) g.block(g.p, hi); },
     turnStart(g, d) {
       if (d.who !== g.p) return;
       const m = M(g);
@@ -98,10 +99,10 @@ R.add('char', [{
 R.add('status', [
   { id: 'p_charm', name: 'Knucklebone Charm', kind: 'buff', icon: 'die', power: true, desc: (n) => `Roll ${n} extra die each turn.`,
     mods: { diceCount: (g, v, d, l) => v + l.n } },
-  { id: 'p_sixes', name: 'Hex of Sixes', kind: 'buff', icon: 'die', power: true, desc: (n) => `Whenever you spend a 6 or higher, deal ${6 * n} damage to ALL enemies.`,
-    hooks: { dieSpent(g, d, l) { if (d.v >= 6) for (const f of g.foes.slice()) g.hit(l.owner, f, 6 * l.n); } } },
-  { id: 'p_crooked', name: 'Crooked Fate', kind: 'buff', icon: 'die', power: true, desc: () => 'Dice never roll below 3.',
-    mods: { dieRoll: (g, v) => Math.max(3, v) } },
+  { id: 'p_sixes', name: 'Hex of Sixes', kind: 'buff', icon: 'die', power: true, desc: (n) => `Whenever you spend a 6 or higher, deal ${8 * n} damage to ALL enemies.`,
+    hooks: { dieSpent(g, d, l) { if (d.v >= 6) for (const f of g.foes.slice()) g.hit(l.owner, f, 8 * l.n); } } },
+  { id: 'p_crooked', name: 'Crooked Fate', kind: 'buff', icon: 'die', power: true, desc: () => 'Dice never roll below 4.',
+    mods: { dieRoll: (g, v) => Math.max(4, v) } },
   { id: 'p_ivory', name: 'Ivory Ward', kind: 'buff', icon: 'ward', power: true, desc: (n) => `Whenever you spend a die, gain Block equal to ${n > 1 ? n + 'x ' : ''}half its value.`,
     hooks: { dieSpent(g, d, l) { g.block(l.owner, Math.ceil(d.v / 2) * l.n); } } },
 ]);
@@ -116,26 +117,26 @@ R.add('card', [
   C({ id: 'bone_shield', name: 'Rib Shield', type: 'skill', rarity: 'starter', cost: 1, target: 'none', art: 'ribs',
     v: { blk: 5 }, up: { blk: 8 }, text: 'Gain {blk} Block.', play(g, c, t, V) { g.block(g.p, V.blk, { card: c }); } }),
   C({ id: 'cast_bones', name: 'Cast the Bones', type: 'attack', rarity: 'starter', cost: 1, target: 'enemy', art: 'dice_throw',
-    v: { mul: 2, dmg: 0 }, up: { mul: 2, dmg: 4 }, text: '[Spend] your highest [Die]. Deal {dmg} damage plus twice its value.', canPlay: hasDie,
+    v: { mul: 2, dmg: 0 }, up: { mul: 3, dmg: 0 }, text: '[Spend] your highest [Die]. Deal {mul}x its value as damage.', canPlay: hasDie,
     play(g, c, t, V) { const v = spendDie(g, 'high'); g.attack(g.p, t, V.dmg + V.mul * v, { card: c }); } }),
   C({ id: 'read_bones', name: 'Read the Bones', type: 'skill', rarity: 'starter', cost: 1, target: 'none', art: 'dice_read',
     v: { mul: 2, blk: 2 }, up: { mul: 2, blk: 5 }, text: '[Spend] your lowest [Die]. Gain {blk} Block plus twice its value. Draw 1.', canPlay: hasDie,
     play(g, c, t, V) { const v = spendDie(g, 'low'); g.block(g.p, V.blk + V.mul * v, { card: c }); g.draw(1); } }),
   // ----- common -----
   C({ id: 'loaded_toss', name: 'Loaded Toss', type: 'skill', rarity: 'common', cost: 0, target: 'none', art: 'die_six',
-    text: 'Add a [Die] showing 4-6.', upText: 'Add a [Die] showing 6.',
-    play(g, c) { addDie(g, c.up ? 6 : rng.ri(g.rng, 4, 6)); } }),
+    text: 'Add a [Die] showing 4-6. Draw 1.', upText: 'Add a [Die] showing 6. Draw 1.',
+    play(g, c) { addDie(g, c.up ? 6 : rng.ri(g.rng, 4, 6)); g.draw(1); } }),
   C({ id: 'snake_eyes', name: 'Snake Eyes', type: 'attack', rarity: 'common', cost: 1, target: 'enemy', art: 'snake',
-    v: { dmg: 4 }, up: { dmg: 6 }, text: 'Deal {dmg} damage. If you have a [Die] showing 1, [Spend] it and hit 3 more times.',
+    v: { dmg: 5 }, up: { dmg: 7 }, text: 'Deal {dmg} damage. If you have a [Die] showing 1, [Spend] it and hit 3 more times.',
     play(g, c, t, V) { g.attack(g.p, t, V.dmg, { card: c }); const i = dice(g).findIndex((d) => d.v === 1); if (i >= 0) { spendDie(g, i); for (let k = 0; k < 3; k++) g.attack(g.p, t, V.dmg, { card: c }); } } }),
   C({ id: 'weighted_bones', name: 'Weighted Bones', type: 'skill', rarity: 'common', cost: 1, target: 'none', art: 'weights',
-    v: { n: 1 }, up: { n: 2 }, text: 'Raise ALL your dice by {n}. Draw 1.', canPlay: hasDie,
+    v: { n: 2 }, up: { n: 3 }, text: 'Raise ALL your dice by {n}. Draw 1.', canPlay: hasDie,
     play(g, c, t, V) { for (const d of dice(g)) { d.v = Math.min(MAXV, d.v + V.n); g.fx('reroll', { id: d.id, v: d.v }); } g.draw(1); } }),
-  C({ id: 'pair_up', name: 'Pair Up', type: 'skill', rarity: 'common', cost: 1, upCost: 0, target: 'none', art: 'pair',
-    text: 'Set your lowest [Die] equal to your highest.', canPlay: (g) => dice(g).length >= 2,
-    play(g) { const ds = dice(g); const hi = Math.max(...ds.map((d) => d.v)); const lo = ds.reduce((a, b) => (b.v < a.v ? b : a)); lo.v = hi; g.fx('reroll', { id: lo.id, v: hi }); } }),
+  C({ id: 'pair_up', name: 'Pair Up', type: 'skill', rarity: 'common', cost: 0, target: 'none', art: 'pair',
+    text: 'Set your lowest [Die] equal to your highest.', upText: 'Set your lowest [Die] equal to your highest. Draw 1.', canPlay: (g) => dice(g).length >= 2,
+    play(g, c) { const ds = dice(g); const hi = Math.max(...ds.map((d) => d.v)); const lo = ds.reduce((a, b) => (b.v < a.v ? b : a)); lo.v = hi; g.fx('reroll', { id: lo.id, v: hi }); if (c.up) g.draw(1); } }),
   C({ id: 'scatter_shot', name: 'Scatter Shot', type: 'attack', rarity: 'common', cost: 1, target: 'none', art: 'scatter',
-    v: { dmg: 0 }, up: { dmg: 2 }, text: '[Spend] your highest [Die]. Deal {dmg} plus its value to ALL enemies twice.', canPlay: hasDie,
+    v: { dmg: 1 }, up: { dmg: 3 }, text: '[Spend] your highest [Die]. Deal {dmg} plus its value to ALL enemies twice.', canPlay: hasDie,
     play(g, c, t, V) { const v = spendDie(g, 'high'); for (let i = 0; i < 2; i++) for (const f of g.foes) g.attack(g.p, f, V.dmg + v, { card: c }); } }),
   C({ id: 'pocket_bone', name: 'Pocket Bone', type: 'skill', rarity: 'common', cost: 0, target: 'none', retain: true, art: 'pocket',
     v: { v: 3 }, up: { v: 5 }, text: 'Add a [Die] showing {v}.', play(g, c, t, V) { addDie(g, V.v); } }),
@@ -152,16 +153,16 @@ R.add('card', [
     v: { mul: 3 }, up: { mul: 4 }, text: '[Spend] a pair. Deal {mul}x its value to ALL enemies.', canPlay: (g) => !!findPair(g),
     play(g, c, t, V) { const v = spendPair(g); for (const f of g.foes) g.attack(g.p, f, V.mul * v, { card: c }); } }),
   C({ id: 'rattlebag', name: 'Rattlebag', type: 'skill', rarity: 'uncommon', cost: 1, target: 'none', art: 'bag',
-    v: { n: 2 }, up: { n: 3 }, text: 'Roll {n} extra [Die].', play(g, c, t, V) { for (let i = 0; i < V.n; i++) addDie(g); } }),
+    v: { n: 3 }, up: { n: 4 }, text: 'Roll {n} extra [Die].', play(g, c, t, V) { for (let i = 0; i < V.n; i++) addDie(g); } }),
   C({ id: 'knuckle_charm', name: 'Knucklebone Charm', type: 'power', rarity: 'uncommon', cost: 1, target: 'none', art: 'charm_bone',
     text: 'Roll 1 extra [Die] each turn.', upText: 'Innate.\nRoll 1 extra [Die] each turn.', innateUp: true, play(g) { g.apply(g.p, g.p, 'p_charm', 1); } }),
-  C({ id: 'tithe_of_bones', name: 'Tithe of Bones', type: 'attack', rarity: 'uncommon', cost: 2, target: 'enemy', art: 'pile',
-    v: { dmg: 0 }, up: { dmg: 6 }, text: '[Spend] ALL dice. Deal {dmg} plus their total value.', canPlay: hasDie,
+  C({ id: 'tithe_of_bones', name: 'Tithe of Bones', type: 'attack', rarity: 'uncommon', cost: 1, target: 'enemy', art: 'pile',
+    v: { dmg: 4 }, up: { dmg: 9 }, text: '[Spend] ALL dice. Deal {dmg} plus their total value.', canPlay: hasDie,
     play(g, c, t, V) { let s = 0; while (dice(g).length) s += spendDie(g, 0); g.attack(g.p, t, V.dmg + s, { card: c }); } }),
   C({ id: 'fate_twister', name: 'Fate Twister', type: 'skill', rarity: 'uncommon', cost: 0, target: 'none', art: 'twist',
     text: 'Flip ALL dice (1↔6, 2↔5, 3↔4).', upText: 'Flip ALL dice (1↔6, 2↔5, 3↔4). Gain 1 [Omen].', canPlay: hasDie,
     play(g, c) { for (const d of dice(g)) { if (d.v <= 6) d.v = 7 - d.v; g.fx('reroll', { id: d.id, v: d.v }); } if (c.up) M(g).omens++; } }),
-  C({ id: 'double_down', name: 'Double Down', type: 'skill', rarity: 'uncommon', cost: 1, target: 'none', art: 'double',
+  C({ id: 'double_down', name: 'Double Down', type: 'skill', rarity: 'uncommon', cost: 0, target: 'none', art: 'double',
     text: 'Double your lowest [Die] (max 12).', upText: 'Double your lowest [Die] (max 12). Draw 1.', canPlay: hasDie,
     play(g, c) { const lo = dice(g).reduce((a, b) => (b.v < a.v ? b : a)); lo.v = Math.min(MAXV, lo.v * 2); g.fx('reroll', { id: lo.id, v: lo.v }); if (c.up) g.draw(1); } }),
   C({ id: 'ivory_ward', name: 'Ivory Ward', type: 'power', rarity: 'uncommon', cost: 1, target: 'none', art: 'ivory',
@@ -172,11 +173,11 @@ R.add('card', [
     play(g, c, t, V) { g.attack(g.p, t, V.dmg, { card: c }); const cnt = {}; for (const d of dice(g)) cnt[d.v] = (cnt[d.v] || 0) + 1; const b = Math.max(0, ...Object.values(cnt)); if (b >= 2) g.gainEnergy(1); if (b >= 3) g.draw(2); } }),
   // ----- rare -----
   C({ id: 'hex_of_sixes', name: 'Hex of Sixes', type: 'power', rarity: 'rare', cost: 2, upCost: 1, target: 'none', art: 'sixes',
-    text: 'Whenever you [Spend] a 6 or higher, deal 6 damage to ALL enemies.', play(g) { g.apply(g.p, g.p, 'p_sixes', 1); } }),
+    text: 'Whenever you [Spend] a 6 or higher, deal 8 damage to ALL enemies.', play(g) { g.apply(g.p, g.p, 'p_sixes', 1); } }),
   C({ id: 'crooked_fate', name: 'Crooked Fate', type: 'power', rarity: 'rare', cost: 1, upCost: 0, target: 'none', art: 'crooked',
-    text: 'Dice never roll below 3.', play(g) { if (!g.has(g.p, 'p_crooked')) g.apply(g.p, g.p, 'p_crooked', 1); } }),
+    text: 'Dice never roll below 4.', play(g) { if (!g.has(g.p, 'p_crooked')) g.apply(g.p, g.p, 'p_crooked', 1); } }),
   C({ id: 'bone_avalanche', name: 'Bone Avalanche', type: 'attack', rarity: 'rare', cost: 'X', target: 'enemy', art: 'avalanche',
-    v: { e: 0 }, up: { e: 1 }, text: 'Roll X (+{e}) dice and [Spend] them all, hitting for each value.',
+    v: { e: 2 }, up: { e: 4 }, text: 'Roll X (+{e}) dice and [Spend] them all, hitting for each value.',
     play(g, c, t, V) { for (let i = 0; i < V.x + V.e; i++) { const d = addDie(g); if (!d) break; const v = spendDie(g, dice(g).indexOf(d)); if (!t || t.dead) t = g.randomFoe(); if (t) g.attack(g.p, t, v, { card: c }); } } }),
   C({ id: 'gamblers_ruin', name: "Gambler's Ruin", type: 'skill', rarity: 'rare', cost: 0, target: 'none', art: 'ruin',
     text: 'Reroll ALL dice. If you roll a pair or better, gain 2 energy. Otherwise lose 4 HP.', upText: 'Reroll ALL dice. If you roll a pair or better, gain 2 energy and draw 1. Otherwise lose 4 HP.',

@@ -54,7 +54,7 @@ export function newRun(charId, vigil = 0, omens = []) {
     deck: ch.starter.map((id) => mk(id)),
     relics: [{ id: ch.relic, data: {} }],
     equip: { weapon: null, armor: null, charm: null },
-    draughts: ['ghoulblood'],
+    draughts: vigil >= 6 ? [] : ['ghoulblood'],
     map: null, pos: null, bossId: null,
     screen: { type: 'actIntro' }, queue: [], after: null,
     cnt: { fights: 0, removes: 0, rarePity: 0, draughtChance: 40, lastEnc: [], lastElite: null, eventsSeen: [] },
@@ -62,8 +62,6 @@ export function newRun(charId, vigil = 0, omens = []) {
   };
   G.run = run; G.battle = null;
   if (vigil >= 6) run.deck.push(mk('doubt'));
-  if (vigil >= 9) run.hp = Math.round(run.maxHp * 0.9);
-  if (vigil >= 10) run.deck.push(mk('regret'));
   if (omens.includes('glass_soul')) { run.maxHp = Math.ceil(run.maxHp / 2); run.hp = Math.min(run.hp, run.maxHp); gainRelic(randomRelic('rare')); }
   if (omens.includes('cursed_start')) { for (let i = 0; i < 3; i++) addCurse(); gainRelic(randomRelic('boss')); }
   startAct(1);
@@ -171,7 +169,7 @@ function onWin() {
     else items.push({ t: 'relic', id: randomRelicId(rng.weighted(r.rng.reward, [['common', 50], ['uncommon', 33], ['rare', 17]])) });
     if (r.omens.includes('elite_hunt')) items.push({ t: 'relic', id: randomRelicId('common') });
   }
-  const dc = r.vigil >= 9 ? r.cnt.draughtChance - 15 : r.cnt.draughtChance;
+  const dc = r.cnt.draughtChance;
   if (kind !== 'boss' && rng.ri(r.rng.reward, 1, 100) <= dc) { items.push({ t: 'draught', id: randomDraughtId() }); r.cnt.draughtChance = Math.max(10, r.cnt.draughtChance - 10); }
   else r.cnt.draughtChance = Math.min(80, r.cnt.draughtChance + 10);
   if (kind === 'boss' && !ACTS[r.act - 1].final) items.push({ t: 'bossRelic', options: bossRelicChoices() });
@@ -203,7 +201,7 @@ export function abandonRun() {
   abandonSave();
 }
 
-function goldAmt(n) { let v = gm('gold', n); if (G.run.vigil >= 3) v = Math.round(v * 0.8); return v; }
+function goldAmt(n) { let v = gm('gold', n); if (G.run.vigil >= 8) v = Math.round(v * 0.75); return v; }
 export function gainGold(n) { G.run.gold += n; if (n > 0) G.run.stats.goldEarned += n; }
 
 // ---------- content pools ----------
@@ -224,7 +222,7 @@ export function rollCard(kind, exclude = new Set()) {
   pool = pool.filter((c) => !exclude.has(c.id));
   if (!pool.length) pool = classPool('common').filter((c) => !exclude.has(c.id));
   const def = rng.pick(r.rng.reward, pool);
-  const upChance = [0, 0, 0.12, 0.25, 0.3][r.act] || 0;
+  const upChance = ([0, 0, 0.12, 0.25, 0.3][r.act] || 0) * (r.vigil >= 8 ? 0.5 : 1);
   const c = mk(def.id, def.faces ? 0 : 0);
   if (rng.chance(r.rng.reward, upChance) && isUpgradable(c)) c.up = 1;
   return c;
@@ -315,7 +313,7 @@ export function leaveReward() {
 function nextAct() {
   const r = G.run;
   const missing = r.maxHp - r.hp;
-  r.hp = Math.min(r.maxHp, r.hp + Math.ceil(missing * 0.75));
+  r.hp = Math.min(r.maxHp, r.hp + Math.ceil(missing * (r.vigil >= 5 ? 0.4 : 0.7)));
   startAct(r.act + 1);
   save();
 }
@@ -379,7 +377,6 @@ export function takeOffer(i) {
 export function restHealAmount() {
   const r = G.run;
   let v = Math.round(r.maxHp * 0.3);
-  if (r.vigil >= 5) v = Math.round(v * 0.75);
   return gm('restHeal', v);
 }
 export function rest(choice) {

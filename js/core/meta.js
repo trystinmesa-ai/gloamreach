@@ -1,5 +1,6 @@
 // Permanent progression: unlocks only (no stat upgrades).
 import { store, load } from './save.js';
+import { VIGILS } from '../content/acts.js';
 
 const KEY = 'gloam.meta';
 export const BOND_XP = [0, 150, 450];
@@ -86,7 +87,7 @@ export function recordRun(run, won) {
   if (won) {
     m.stats.wins++; pc.wins++; m.flags.win = 1;
     const cur = m.vigil[run.char] || 0;
-    if (run.vigil >= cur && cur < 10) { m.vigil[run.char] = run.vigil + 1; msgs.push(`Vigil ${run.vigil + 1} unlocked for this character.`); }
+    if (run.vigil >= cur && run.vigil < 10) { m.vigil[run.char] = run.vigil + 1; msgs.push(`Vigil ${run.vigil + 1} unlocked · ${VIGILS[run.vigil].name}: ${VIGILS[run.vigil].text}`); }
   }
   const xp = run.stats.floors * 5 + run.stats.bossesKilled * 25 + (won ? 100 : 0);
   m.bond[run.char] = (m.bond[run.char] || 0) + xp;

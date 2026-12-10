@@ -92,10 +92,10 @@ const tollAll = (g, c) => g.consume(g.p, 'cadence', Infinity, { card: c });
 R.add('card', [
   // ----- starters -----
   C({ id: 'ember_palm', name: 'Ember Palm', type: 'attack', glyph: 'ember', rarity: 'starter', cost: 1, target: 'enemy', art: 'palm_fire',
-    v: { dmg: 6, r: 3 }, up: { dmg: 8, r: 4 }, text: 'Deal {dmg} damage.\n[Resonance]: deal {r} more.',
+    v: { dmg: 5, r: 3 }, up: { dmg: 7, r: 4 }, text: 'Deal {dmg} damage.\n[Resonance]: deal {r} more.',
     play(g, c, t, V) { g.attack(g.p, t, V.dmg, { card: c }); }, res(g, c, t, V) { g.attack(g.p, t, V.r, { card: c }); } }),
   C({ id: 'stone_stance', name: 'Stone Stance', type: 'skill', glyph: 'root', rarity: 'starter', cost: 1, target: 'none', art: 'stance_stone',
-    v: { blk: 5, r: 3 }, up: { blk: 7, r: 4 }, text: 'Gain {blk} Block.\n[Resonance]: gain {r} more.',
+    v: { blk: 5, r: 2 }, up: { blk: 7, r: 3 }, text: 'Gain {blk} Block.\n[Resonance]: gain {r} more.',
     play(g, c, t, V) { g.block(g.p, V.blk, { card: c }); }, res(g, c, t, V) { g.block(g.p, V.r, { card: c }); } }),
   C({ id: 'gale_step', name: 'Gale Step', type: 'skill', glyph: 'gale', rarity: 'starter', cost: 0, target: 'none', art: 'feather',
     v: { d: 1 }, up: { d: 2 }, text: 'Draw {d} card(s).\n[Resonance]: draw 1 more.',
@@ -180,9 +180,8 @@ R.add('card', [
 
 R.add('relic', [
   { id: 'cracked_handbell', name: 'Cracked Handbell', rarity: 'starter', char: 'bellmonk', art: 'handbell',
-    text: 'The Bell deals 3 more damage. The first time it rings each combat, gain 1 energy.',
-    mods: { bellDmg: (g, v) => v + 3 },
-    hooks: { combatStart(g, d, l) { l.data.rung = false; }, bellRang(g, d, l) { if (!l.data.rung) { l.data.rung = true; g.gainEnergy(1); g.fx('relic', { id: 'cracked_handbell' }); } } } },
+    text: 'The first time the Bell rings each combat, gain 1 energy and 4 Block.',
+    hooks: { combatStart(g, d, l) { l.data.rung = false; }, bellRang(g, d, l) { if (!l.data.rung) { l.data.rung = true; g.gainEnergy(1); g.block(g.p, 4); g.fx('relic', { id: 'cracked_handbell' }); } } } },
   { id: 'prayer_beads', name: 'Prayer Beads', rarity: 'common', char: 'bellmonk', art: 'beads',
     text: 'Whenever you gain [Cadence], gain 2 Block.',
     hooks: { statusApplied(g, d) { if (d.id === 'cadence' && d.n > 0 && d.tgt === g.p) g.block(g.p, 2); } } },

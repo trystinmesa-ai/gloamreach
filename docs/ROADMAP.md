@@ -91,4 +91,10 @@ Status legend: ✅ done & tested · 🟡 built, needs more testing/tuning · ⬜
 - ✅ Sable's Thralls soak hits front to back, spilling leftover damage to the next
 - ✅ UI bot: full god-mode runs with all five heroes, no errors (Twiceborn died on floor 39 of random play)
 - ✅ v0.11.2 final check: all five heroes won full test runs; every fight, event choice and save point tested (tests/finalcheck.js); dawn ending and boss deaths added; lost card-chooser freeze fixed
-- ⬜ Next: balance pass
+
+## Stage 10 — Balance (v0.12.0)
+- ✅ Balance lab (tests/lab.html + tests/lab.js): a look-ahead player runs whole games across worker threads; `lab.jobs(n, {vigil, draft})`, `lab.go`, `lab.report`, `lab.learn`
+- ✅ Map: campfires spread through each act, safe and greedy roads, forks that differ; 60 drafts are scored and the best kept (js/run/map.js `judge`)
+- ✅ Vigils rebuilt: ten named rules. Strong-bot win rate ≈ 43% base → 17% at Vigil 7 → 5% at Vigil 10; picking cards at random roughly a third as good
+- ✅ Heroes, enemies, Veil/Exposed timing, boss relics tuned
+- ⬜ Next: play-test feedback from real people

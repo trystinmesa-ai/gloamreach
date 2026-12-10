@@ -234,7 +234,7 @@ function renderMech() {
     }
     box.append(tray, h('div', { class: 'omens' }, h('div', { class: 'pips' }, [0, 1, 2, 3].slice(0, Math.max(3, m.omens)).map((i) => h('div', { class: 'pip omen' + (i < m.omens ? ' on' : '') }))), 'Omens'));
   } else if (ch === 'twiceborn') {
-    box.append(h('div', { class: 'refl' }, h('div', { class: 'pips' }, Array.from({ length: Math.max(4, m.refl) }, (_, i) => h('div', { class: 'pip' + (i < m.refl ? ' on' : '') }))), 'Reflections'));
+    box.append(h('div', { class: 'refl' }, h('div', { class: 'pips' }, Array.from({ length: Math.max(3, m.refl) }, (_, i) => h('div', { class: 'pip' + (i < m.refl ? ' on' : '') }))), 'Reflections'));
   } else if (ch === 'bellmonk') {
     const seq = m.seq || [];
     const gl = h('div', { class: 'glyphs' }, [0, 1, 2].map((i) => h('div', { class: 'g ' + (seq[i] ? 'glyph ' + seq[i] : 'empty') })));

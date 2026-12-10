@@ -12,7 +12,7 @@ import { renderCombat } from './ui/combat.js';
 import * as S from './ui/screens.js';
 import * as Cloud from './core/cloud.js';
 
-export const VERSION = '0.11.2';
+export const VERSION = '0.12.0';
 window.__VERSION = VERSION;
 
 const app = document.getElementById('app');

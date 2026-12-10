@@ -23,17 +23,18 @@ export const ACTS = [
     easy: [], hard: [], elites: [], bosses: ['gloam_heart'] },
 ];
 
+// Each Vigil adds one rule on top of all the ones before it.
 export const VIGILS = [
-  { n: 1, text: 'Elites have more HP.' },
-  { n: 2, text: 'Normal enemies have more HP.' },
-  { n: 3, text: 'Gain 20% less gold.' },
-  { n: 4, text: 'Bosses have more HP and hit harder.' },
-  { n: 5, text: 'Resting heals 25% less.' },
-  { n: 6, text: 'Start each run with a Doubt curse.' },
-  { n: 7, text: 'More elites appear on the map.' },
-  { n: 8, text: 'Enemies deal 10% more damage.' },
-  { n: 9, text: 'Start each run at 90% HP; fewer draughts drop.' },
-  { n: 10, text: 'Start with Regret. The Gloam Heart is stronger.' },
+  { n: 1, name: 'Hunted', text: 'More elites roam the map.' },
+  { n: 2, name: 'Sharper Teeth', text: 'Normal enemies deal 10% more damage.' },
+  { n: 3, name: 'Proud Champions', text: 'Elites have 12% more HP and deal 10% more damage.' },
+  { n: 4, name: 'Heavy Crowns', text: 'Bosses have 10% more HP and deal 10% more damage.' },
+  { n: 5, name: 'Restless Road', text: 'You heal much less between acts (40% of missing HP instead of 70%).' },
+  { n: 6, name: 'Heavy Heart', text: 'Start each run with a Doubt curse and no draught.' },
+  { n: 7, name: 'Thick Hides', text: 'Normal enemies have 12% more HP.' },
+  { n: 8, name: 'Lean Times', text: 'Gain 25% less gold. Reward cards are upgraded half as often.' },
+  { n: 9, name: 'The Dark Learns', text: 'Elites and bosses start each fight with 15 Block and 1 Sigil.' },
+  { n: 10, name: 'The Longest Night', text: 'There is no last campfire, and the Gloam Heart has 10% more HP.' },
 ];
 
 export const OMENS = [

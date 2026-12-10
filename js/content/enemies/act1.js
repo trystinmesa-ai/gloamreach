@@ -2,66 +2,64 @@
 import { R } from '../../engine/registry.js';
 import { cycle, rand, opener } from './ai.js';
 
-const all = (g, fn) => { for (const f of g.foes) fn(f); };
-
 R.add('foe', [
   // ---------- normals ----------
-  { id: 'mossling', name: 'Mossling', hp: [11, 14], art: 'mossling', size: 's',
+  { id: 'mossling', name: 'Mossling', hp: [12, 15], art: 'mossling', size: 's',
     lore: 'Moss that learned to walk. It wants your warmth.',
     moves: {
-      nibble: { name: 'Nibble', atk: 5 },
+      nibble: { name: 'Nibble', atk: 6 },
       puff: { name: 'Spore Puff', atk: 2, tags: ['debuff'], fx(g) { g.addCard('spore', 'disc'); } },
     },
     next: rand([['nibble', 2], ['puff', 1]]) },
-  { id: 'gloom_moth', name: 'Gloom Moth', hp: [14, 17], art: 'moth', size: 's',
+  { id: 'gloom_moth', name: 'Gloom Moth', hp: [15, 18], art: 'moth', size: 's',
     lore: 'Drawn to lanterns. Drawn to eyes, too.',
     moves: {
       flutter: { name: 'Flutter', atk: 3, hits: 2 },
       dust: { name: 'Gloom Dust', tags: ['debuff'], fx(g) { g.apply(null, g.p, 'feeble', 1); } },
     },
     next: rand([['flutter', 3], ['dust', 1]]) },
-  { id: 'thornhound', name: 'Thornhound', hp: [28, 32], art: 'thornhound', size: 'm',
+  { id: 'thornhound', name: 'Thornhound', hp: [30, 35], art: 'thornhound', size: 'm',
     lore: 'Its fur is briar. Its bark is worse.',
     init(g, f) { g.apply(null, f, 'spikes', 2); },
     moves: {
-      bite: { name: 'Bite', atk: 5, hits: 2 },
-      howl: { name: 'Howl', tags: ['buff'], fx(g) { all(g, (x) => { if (x.id === 'thornhound') g.apply(null, x, 'might', 2); }); } },
-      lunge: { name: 'Lunge', atk: 9 },
+      bite: { name: 'Bite', atk: 6, hits: 2 },
+      howl: { name: 'Howl', tags: ['buff'], fx(g, f) { g.apply(null, f, 'might', 2); } },
+      lunge: { name: 'Lunge', atk: 10 },
     },
     next: opener(['howl'], rand([['bite', 2], ['lunge', 2], ['howl', 1]])) },
-  { id: 'bog_wretch', name: 'Bog Wretch', hp: [32, 36], art: 'wretch', size: 'm',
+  { id: 'bog_wretch', name: 'Bog Wretch', hp: [35, 39], art: 'wretch', size: 'm',
     lore: 'Pilgrims who stopped to rest in the mire. They are still resting.',
     moves: {
-      claw: { name: 'Claw', atk: 9 },
-      drown: { name: 'Drag Under', atk: 5, tags: ['debuff'], fx(g) { g.apply(null, g.p, 'brittle', 2); } },
+      claw: { name: 'Claw', atk: 10 },
+      drown: { name: 'Drag Under', atk: 6, tags: ['debuff'], fx(g) { g.apply(null, g.p, 'brittle', 2); } },
     },
     next: rand([['claw', 3], ['drown', 2]]) },
-  { id: 'lanternjaw', name: 'Lanternjaw', hp: [42, 46], art: 'lanternjaw', size: 'l',
+  { id: 'lanternjaw', name: 'Lanternjaw', hp: [45, 50], art: 'lanternjaw', size: 'l',
     lore: 'A toad the size of a cart with a lure that looks exactly like home.',
     moves: {
       lure: { name: 'Lure', tags: ['debuff'], fx(g) { g.apply(null, g.p, 'exposed', 2); } },
-      tongue: { name: 'Tongue Lash', atk: 12 },
-      gulp: { name: 'Gulp', atk: 6, blk: 8 },
+      tongue: { name: 'Tongue Lash', atk: 13 },
+      gulp: { name: 'Gulp', atk: 7, blk: 8 },
     },
     next: opener(['lure'], cycle('tongue', 'gulp', 'tongue', 'lure')) },
-  { id: 'rotcap', name: 'Rotcap Shambler', hp: [46, 50], art: 'rotcap', size: 'l',
+  { id: 'rotcap', name: 'Rotcap Shambler', hp: [50, 54], art: 'rotcap', size: 'l',
     lore: 'The mushroom grows the body now.',
     moves: {
       grow: { name: 'Fruiting', tags: ['buff'], fx(g, f) { g.apply(null, f, 'might', 2); g.block(f, 6); }, blk: 0 },
       cloud: { name: 'Spore Cloud', tags: ['debuff'], fx(g) { g.apply(null, g.p, 'feeble', 1); g.addCard('spore', 'disc'); g.addCard('spore', 'disc'); } },
-      slam: { name: 'Slam', atk: 13 },
+      slam: { name: 'Slam', atk: 15 },
     },
     next: cycle('grow', 'cloud', 'slam') },
-  { id: 'hollow_pilgrim', name: 'Hollow Pilgrim', hp: [46, 52], art: 'pilgrim', size: 'm',
+  { id: 'hollow_pilgrim', name: 'Hollow Pilgrim', hp: [50, 56], art: 'pilgrim', size: 'm',
     lore: 'Still walking to a shrine that sank a century ago.',
     moves: {
       pray: { name: 'Hollow Prayer', tags: ['buff'], fx(g, f) { g.apply(null, f, 'ritual', 2); } },
-      swing: { name: 'Censer Swing', atk: 6 },
+      swing: { name: 'Censer Swing', atk: 7 },
     },
     next: opener(['pray'], cycle('swing')) },
 
   // ---------- elites ----------
-  { id: 'antlered_thing', name: 'The Antlered Thing', tier: 'elite', hp: [84, 88], art: 'antlered', size: 'l',
+  { id: 'antlered_thing', name: 'The Antlered Thing', tier: 'elite', hp: [87, 92], art: 'antlered', size: 'l',
     lore: 'It wears a stag skull. Nobody has seen what is under it.',
     moves: {
       bellow: { name: 'Bellow', tags: ['buff'], fx(g, f) { g.apply(null, f, 'enrage', 2); } },
@@ -69,17 +67,17 @@ R.add('foe', [
       rake: { name: 'Rake', atk: 6, hits: 2, tags: ['debuff'], fx(g) { g.apply(null, g.p, 'exposed', 1); } },
     },
     next: opener(['bellow'], rand([['gore', 3], ['rake', 2]])) },
-  { id: 'mire_knight', name: 'Mire Knight', tier: 'elite', hp: [74, 78], art: 'mireknight', size: 'l',
+  { id: 'mire_knight', name: 'Mire Knight', tier: 'elite', hp: [77, 81], art: 'mireknight', size: 'l',
     lore: 'Sworn to guard the Sun-King\'s road. The road is underwater now. He is still guarding it.',
     init(g, f) { g.apply(null, f, 'stoneskin', 1); },
     moves: {
       wall: { name: 'Shield Wall', blk: 14 },
       sunder: { name: 'Sunder', atk: 11, tags: ['debuff'], fx(g) { g.apply(null, g.p, 'brittle', 2); } },
-      brace: { name: 'Brace for Charge', blk: 8, tags: ['buff'] },
+      brace: { name: 'Brace for Charge', blk: 8, tags: ['buff'], fx(g, f) { g.apply(null, f, 'might', 1); } },
       charge: { name: 'Drowned Charge', atk: 24 },
     },
     next: cycle('wall', 'sunder', 'brace', 'charge') },
-  { id: 'willow_wight', name: 'Willow Wight', tier: 'elite', hp: [62, 66], art: 'willow', size: 'l',
+  { id: 'willow_wight', name: 'Willow Wight', tier: 'elite', hp: [64, 69], art: 'willow', size: 'l',
     lore: 'It weeps so you will come closer.',
     init(g, f) { if (!f.mem.spawned) { f.mem.spawned = true; g.spawn('whipling', { minion: true }); g.spawn('whipling', { minion: true, at: 0 }); } },
     moves: {
@@ -89,12 +87,12 @@ R.add('foe', [
       sprout: { name: 'Sprout', tags: ['summon'], fx(g) { const n = g.foes.filter((x) => x.id === 'whipling').length; if (n < 2) g.spawn('whipling', { minion: true, at: 0 }); } },
     },
     next: (g, f, r) => (g.foes.filter((x) => x.id === 'whipling').length < 1 && f.move !== 'sprout' ? 'sprout' : rand([['weep', 1], ['lash', 3], ['mend', 1]])(g, f, r)) },
-  { id: 'whipling', name: 'Whipling', hp: [14, 16], art: 'whipling', size: 's',
-    moves: { whip: { name: 'Whip', atk: 5 }, coil: { name: 'Coil', blk: 6 } },
+  { id: 'whipling', name: 'Whipling', hp: [15, 17], art: 'whipling', size: 's',
+    moves: { whip: { name: 'Whip', atk: 6 }, coil: { name: 'Coil', blk: 6 } },
     next: rand([['whip', 3], ['coil', 1]]) },
 
   // ---------- bosses ----------
-  { id: 'sporemother', name: 'The Sporemother', tier: 'boss', hp: 150, art: 'sporemother', size: 'xl',
+  { id: 'sporemother', name: 'The Sporemother', tier: 'boss', hp: 168, art: 'sporemother', size: 'xl',
     lore: 'Every mushroom in the Mirewood is one of her children. She would like you to be one too.',
     moves: {
       brood: { name: 'Brood', tags: ['summon'], fx(g) { const n = g.foes.filter((x) => x.id === 'sporeling').length; for (let i = n; i < 2; i++) g.spawn('sporeling', { minion: true, at: 0 }); } },
@@ -103,11 +101,11 @@ R.add('foe', [
       bloom: { name: 'Bloom', blk: 10, tags: ['buff'], fx(g) { for (const x of g.foes) g.apply(null, x, 'might', 1); } },
     },
     next: cycle('brood', 'choke', 'rain', 'bloom') },
-  { id: 'sporeling', name: 'Sporeling', hp: [9, 11], art: 'sporeling', size: 's',
+  { id: 'sporeling', name: 'Sporeling', hp: [10, 12], art: 'sporeling', size: 's',
     moves: { bump: { name: 'Bump', atk: 3 }, swell: { name: 'Swell', tags: ['buff'], fx(g, f) { g.apply(null, f, 'might', 2); } } },
     hooks: { selfDied(g) { g.addCard('spore', 'disc'); } },
     next: rand([['bump', 3], ['swell', 1]]) },
-  { id: 'hollow_stag', name: 'The Hollow Stag', tier: 'boss', hp: 160, art: 'stag', size: 'xl',
+  { id: 'hollow_stag', name: 'The Hollow Stag', tier: 'boss', hp: 178, art: 'stag', size: 'xl',
     lore: 'The Sun-King\'s hunting hart, hollowed out by three hundred years of dusk. Its antlers hold the last light it ever saw.',
     init(g, f) { f.mem.phase = 1; },
     hooks: {
@@ -122,11 +120,11 @@ R.add('foe', [
     },
     moves: {
       crown: { name: 'Crown of Light', blk: 12, tags: ['buff'], fx(g, f) { g.apply(null, f, 'might', 1); } },
-      trample: { name: 'Trample', atk: 17 },
+      trample: { name: 'Trample', atk: 18 },
       gore: { name: 'Twin Gore', atk: 7, hits: 2 },
       bellow: { name: 'Hollow Bellow', tags: ['debuff'], fx(g) { g.apply(null, g.p, 'exposed', 2); g.apply(null, g.p, 'feeble', 2); } },
       frenzy_rake: { name: 'Frenzied Rake', atk: 4, hits: 3 },
-      frenzy_leap: { name: 'Leap', atk: 13, tags: ['debuff'], fx(g) { g.apply(null, g.p, 'dread', 1); } },
+      frenzy_leap: { name: 'Leap', atk: 14, tags: ['debuff'], fx(g) { g.apply(null, g.p, 'dread', 1); } },
     },
     next: (g, f, r) => (f.mem.phase === 2 ? cycle('frenzy_rake', 'frenzy_leap', 'frenzy_rake', 'bellow')(g, f, r) : cycle('crown', 'trample', 'gore', 'bellow', 'trample')(g, f, r)) },
 ]);
