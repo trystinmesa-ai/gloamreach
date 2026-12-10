@@ -1,11 +1,11 @@
 // Cache-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'gloam-v0.13.0';
+const VERSION = 'gloam-v0.13.1';
 const FONT_CACHE = 'gloam-fonts';
 // Artwork is large and rarely changes: it has its own cache, filled on first use. Bump when any file in assets/ changes.
 const ART_CACHE = 'gloam-art-3';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'icons/lantern-192.png', 'icons/lantern-512.png', 'icons/lantern-180.png',
   'js/main.js',
   'js/core/rng.js', 'js/core/save.js', 'js/core/meta.js', 'js/core/cloud.js',
   'js/engine/registry.js', 'js/engine/battle.js', 'js/engine/text.js',
@@ -19,7 +19,7 @@ const CORE = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('gloam-') && k !== VERSION && k !== FONT_CACHE && k !== ART_CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
