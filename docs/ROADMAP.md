@@ -90,4 +90,5 @@ Status legend: ✅ done & tested · 🟡 built, needs more testing/tuning · ⬜
 - ✅ Played cards leave the screen at once and are sucked into the discard pile; attack cards aim with an arrow
 - ✅ Sable's Thralls soak hits front to back, spilling leftover damage to the next
 - ✅ UI bot: full god-mode runs with all five heroes, no errors (Twiceborn died on floor 39 of random play)
+- ✅ v0.11.2 final check: all five heroes won full test runs; every fight, event choice and save point tested (tests/finalcheck.js); dawn ending and boss deaths added; lost card-chooser freeze fixed
 - ⬜ Next: balance pass
