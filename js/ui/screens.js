@@ -150,7 +150,7 @@ export function renderMap(root, go) {
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('width', W); svg.setAttribute('height', H);
-  const visited = new Set(r.visited || []);
+  const visited = new Set(r.visitedAct === r.act ? r.visited || [] : []) /* each act starts fresh */;
   const curKey = r.pos && !r.pos.boss ? `${r.pos.r},${r.pos.c}` : null;
   const trail = (a, b, kind, seed) => {
     const j = hrand(seed), mx = (a.x + b.x) / 2 + (j() - 0.5) * 22, my = (a.y + b.y) / 2 + (j() - 0.5) * 10;
@@ -166,7 +166,7 @@ export function renderMap(root, go) {
   inner.append(svg, h('div', { class: 'mapmist' }), h('div', { class: 'mapmist two' }));
   for (const n of nodes) {
     const p = pos(n), k = `${n.r},${n.c}`;
-    const el = h('button', { class: 'node ' + n.type + (visited.has(k) ? ' done' : '') + (k === curKey ? ' cur' : '') + (isAvail(n) ? ' avail' : ''), style: { left: p.x + 'px', top: p.y + 'px' }, 'aria-label': NODE_NAME[n.type] },
+    const el = h('button', { class: 'node ' + n.type + (k === curKey ? ' cur' : '') + (isAvail(n) ? ' avail' : ''), style: { left: p.x + 'px', top: p.y + 'px' }, 'aria-label': NODE_NAME[n.type] },
       nodeIcon(n.type), k === curKey ? h('div', { class: 'me' }, fit(r.char, 62)) : null);
     el.addEventListener('click', () => tapNode(n));
     inner.append(el);
@@ -184,7 +184,7 @@ export function renderMap(root, go) {
       return;
     }
     if (moving) return;
-    const enter = () => { r.visited = [...visited, ...(n.boss ? [] : [`${n.r},${n.c}`])]; Run.enterNode(n); go(); };
+    const enter = () => { r.visitedAct = r.act; r.visited = [...visited, ...(n.boss ? [] : [`${n.r},${n.c}`])]; Run.enterNode(n); go(); };
     if ((window.__speed || 1) <= 0.05) { enter(); return; }
     // your wanderer walks the path, then the dark closes over the place they reached
     moving = true;

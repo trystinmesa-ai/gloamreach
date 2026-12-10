@@ -76,6 +76,8 @@ function startAct(n) {
   const A = ACTS[n - 1];
   r.map = generateMap(r.rng.map, A, { vigil: r.vigil, eliteBoost: r.omens.includes('elite_hunt') });
   r.pos = null;
+  r.visited = [];
+  r.visitedAct = n;
   r.bossId = rng.pick(r.rng.map, A.bosses);
   r.cnt.fights = 0; r.cnt.lastEnc = []; r.cnt.lastElite = null;
   r.screen = { type: 'actIntro' };

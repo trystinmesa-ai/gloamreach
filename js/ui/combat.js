@@ -27,7 +27,15 @@ export function renderCombat(root, go) {
   field.addEventListener('click', (e) => { if (e.target === field || e.target === foes) deselect(); });
   const hand = h('div', { class: 'hand' });
   const energy = h('div', { class: 'energy' });
-  const endBtn = h('button', { class: 'btn gold endturn', onclick: () => endTurn() }, 'End Turn');
+  const endBtn = h('button', { class: 'btn gold endturn', onclick: () => { if (performance.now() - tapped > 500) endTurn(); } }, 'End Turn');
+  // answers the finger itself: a thumb that slides a little still counts as one tap
+  let tapped = -1e9;
+  endBtn.addEventListener('pointerdown', (e) => { try { endBtn.setPointerCapture(e.pointerId); } catch {} });
+  endBtn.addEventListener('pointerup', (e) => {
+    const r = endBtn.getBoundingClientRect(), m = 22;
+    if (e.clientX < r.left - m || e.clientX > r.right + m || e.clientY < r.top - m || e.clientY > r.bottom + m) return;
+    tapped = performance.now(); endTurn();
+  });
   const piles = h('div', { class: 'piles' },
     h('button', { class: 'pile', onclick: () => showPile('draw') }, glyph('deck'), h('span', { 'data-p': 'draw' })),
     h('button', { class: 'pile', onclick: () => showPile('disc') }, glyph('discard'), h('span', { 'data-p': 'disc' })),
@@ -61,7 +69,7 @@ function artScale() {
 // where characters stand: on the backdrop's ground line, but always leaving room for the bars below
 function buildStage() {
   const r = ui.els.field.getBoundingClientRect();
-  const ground = window.innerHeight * 0.625;
+  const ground = window.innerHeight * 0.65;
   ui.feet = Math.round(Math.max(86, Math.min(r.height * 0.34, r.bottom - ground)));
   // Sable's Thralls stand in their own rank in front, so everyone else steps back to make room
   if (G.run.char === 'gravecaller') ui.feet = Math.round(Math.max(ui.feet, Math.min(152, r.height * 0.45)));
@@ -485,7 +493,7 @@ export async function act(fn, opt = {}) {
   if (ui.busy) { ui.queue.push(() => act(fn, opt)); return; }
   const b = ui.b;
   const ok = fn();
-  if (ok === false) { update(); return; }
+  if (ok === false) { update(); runQueued(); return; } // a refused tap must not hold up whatever was tapped after it
   ui.busy = true;
   try {
     ui.sel = null; renderPreview(); // nothing may stand between the player and the animation
@@ -505,10 +513,11 @@ function runQueued() { const next = ui.queue.shift(); if (next) next(); }
 
 async function endTurn() {
   const b = ui.b;
-  if (ui.busy) { if (!ui.queue.endQueued) { ui.queue.endQueued = true; ui.queue.push(() => { ui.queue.endQueued = false; endTurn(); }); } return; }
+  if (ui.busy) { if (!ui.queue.endQueued) { ui.queue.endQueued = true; ui.els.endBtn.classList.add('off'); ui.queue.push(() => { ui.queue.endQueued = false; endTurn(); }); } return; }
   if (b.s.phase !== 'player' || b.pend) return;
   ui.sel = null; ui.armed = null;
   ui.busy = true;
+  ui.els.endBtn.classList.add('off');
   try {
     renderPreview();
     b.endTurn();
