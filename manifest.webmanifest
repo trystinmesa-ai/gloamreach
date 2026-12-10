@@ -1,6 +1,6 @@
 {
-  "name": "Gloamreach",
-  "short_name": "Gloamreach",
+  "name": "The Last Lantern",
+  "short_name": "Last Lantern",
   "description": "A dark-fantasy roguelike deckbuilder.",
   "start_url": "./",
   "scope": "./",

@@ -3,12 +3,12 @@ import { h, toast, sheet, closeModal, openModal } from './dom.js';
 import { cardEl, keywordBoxes, CHAR_NAME } from './cardview.js';
 import { G } from '../run/run.js';
 import * as Run from '../run/run.js';
-import { R, cardDef } from '../engine/registry.js';
+import { R, cardDef, cardName } from '../engine/registry.js';
 import { richText, GLOSSARY } from '../engine/text.js';
 import { itemIcon, glyph, icon, sprite, spriteSize } from '../art/ink.js';
 import { useDraughtInCombat, combatActive } from './combat.js';
 import { getMeta, saveMeta, CHAR_ORDER } from '../core/meta.js';
-import { ACTS } from '../content/acts.js';
+import { ACTS, VIGILS, OMENS } from '../content/acts.js';
 import * as Cloud from '../core/cloud.js';
 
 export const rerender = () => window.dispatchEvent(new Event('gloam:render'));
@@ -200,7 +200,7 @@ export function settingsSheet() {
     body.append(h('h3', null, 'Run'), h('p', { class: 'dim' }, 'Your run is saved automatically after every action. You can close the app at any time.'),
       h('button', { class: 'btn red', onclick: () => confirmAbandon() }, 'Abandon run'));
   }
-  body.append(h('p', { class: 'dim', style: { marginTop: '18px' } }, `Gloamreach · build ${window.__VERSION || 'dev'}`));
+  body.append(h('p', { class: 'dim', style: { marginTop: '18px' } }, `The Last Lantern · build ${window.__VERSION || 'dev'}`));
   sheet('Menu', body);
 }
 // ---------------- cloud backup ----------------
@@ -294,10 +294,85 @@ export function compendiumSheet() {
     } else {
       const s = m.stats;
       list.append(h('div', { class: 'center dim' }, `Runs: ${s.runs} · Wins: ${s.wins}`));
-      for (const e of m.log) list.append(h('div', { class: 'lrow' }, h('div', null, h('b', null, `${CHAR_NAME[e.char]} — ${e.won ? 'Victory' : `Fell in Act ${e.act}`}`), h('div', { class: 'dim' }, `Floor ${e.floor} · Vigil ${e.vigil} · ${new Date(e.t).toLocaleDateString()}`))));
+      for (const e of m.log) list.append(h('button', { class: 'lrow', onclick: () => runSheet(e) }, h('div', { class: 'grow' }, h('b', null, `${CHAR_NAME[e.char]} — ${runResult(e)}`), h('div', { class: 'dim' }, `Floor ${e.floor} · Vigil ${e.vigil} · ${new Date(e.t).toLocaleDateString()}`)), h('span', { class: 'chev' }, glyph('fwd'))));
       if (!m.log.length) list.append(h('p', { class: 'dim center' }, 'No runs yet.'));
     }
   };
   draw();
   sheet('Compendium', h('div', null, tabs, list));
+}
+
+// ---------------- one past run ----------------
+const ACT_NAME = (n) => (n >= 4 ? 'the Gloam Heart' : `Act ${n}`);
+const runResult = (e) => (e.won ? 'Victory' : `${e.abandoned ? 'Abandoned in' : 'Fell in'} ${ACT_NAME(e.act)}`);
+const tally = (names) => { const n = {}; for (const x of names) n[x] = (n[x] || 0) + 1; return Object.entries(n).map(([k, v]) => (v > 1 ? `${k} ×${v}` : k)).join(', '); };
+const foeNames = (ids) => tally(ids.filter((id) => R.has('foe', id)).map((id) => R.foe(id).name));
+
+/** Open `show()` as a sheet on top of the current one; closing it comes back here, scrolled where you were. */
+function stacked(show) {
+  const under = document.querySelector('#modal').firstChild;
+  const top = under ? [under, ...under.querySelectorAll('.scroll')].map((el) => [el, el.scrollTop]) : [];
+  show(() => { if (under) { openModal(under); for (const [el, y] of top) el.scrollTop = y; } });
+}
+
+export function runSheet(e) {
+  const details = !!e.deck;
+  const tabs = h('div', { class: 'tabs' }), body = h('div', null);
+  const stat = (ic, n, label) => h('div', { class: 'estat' }, icon(ic), h('b', null, n), h('small', null, label));
+  const when = new Date(e.t).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+  const size = spriteSize(e.char), omens = (e.omens || []).map((id) => (OMENS.find((o) => o.id === id) || {}).name).filter(Boolean);
+  const head = h('div', null,
+    h('div', { class: 'runhead' }, h('div', { class: 'foe-pic' }, sprite(e.char, 82 / Math.max(size.h, size.w) / size.k, 'still')),
+      h('div', null, h('b', null, runResult(e)), h('div', null, `Floor ${e.floor} · ${e.vigil ? `Vigil ${e.vigil} (${VIGILS[e.vigil - 1].name})` : 'No Vigil'}`),
+        !e.won && e.foes && e.foes.length ? h('div', { class: 'dim' }, `Slain by ${foeNames(e.foes)}`) : null,
+        omens.length ? h('div', { class: 'dim' }, `Omens: ${omens.join(', ')}`) : null, h('div', { class: 'dim' }, when))),
+    details ? h('div', { class: 'estats' }, stat('n_fight', e.kills, 'slain'), stat('n_elite', e.elites, 'elites'), stat('cards', e.cards, 'cards played'), stat('coin', e.earned, 'gold earned'), stat('hourglass', e.mins, 'minutes'), stat('map', `${Math.max(0, e.hp)}/${e.maxHp}`, 'final HP')) : null);
+  const views = {
+    deck() {
+      const order = { attack: 0, skill: 1, power: 2, status: 3, curse: 4 };
+      const cards = e.deck.filter(([id]) => R.has('card', id)).map(([id, up], i) => ({ u: 'h' + i, id, up: up ? 1 : 0 }));
+      cards.sort((a, b) => order[cardDef(a).type] - order[cardDef(b).type] || cardDef(a).name.localeCompare(cardDef(b).name));
+      const grid = h('div', { class: 'grid' });
+      for (const c of cards) { const el = cardEl(c, {}); el.addEventListener('click', () => cardZoom(c)); grid.append(el); }
+      return grid;
+    },
+    items() {
+      const out = h('div', null);
+      for (const [title, kind, ids] of [['Relics', 'relic', e.relics], ['Equipment', 'equip', e.equip], ['Draughts left over', 'draught', e.draughts]]) {
+        const known = ids.filter((id) => R.has(kind, id));
+        if (!known.length) continue;
+        const row = h('div', { class: 'runitems' });
+        for (const id of known) { const def = R.get(kind, id); row.append(h('button', { class: 'ibox', onclick: () => stacked((back) => sheet(kind === 'relic' ? 'Relic' : kind === 'equip' ? 'Equipment' : 'Draught', itemInfo(kind, id), { onClose: back })) }, h('div', { class: 'socket ' + (def.rarity || '') }, itemIcon(kind, id, def.art)), h('div', { class: 'iname' }, def.name))); }
+        out.append(h('div', { class: 'acthead' }, title), row);
+      }
+      return out;
+    },
+    journey() {
+      const out = h('div', { class: 'list' }), NAME = { fight: 'Battle', elite: 'Elite', rest: 'Rest', shop: 'Shop', treasure: 'Treasure', boss: 'Boss', event: 'Event', shrine: 'Shrine' };
+      const cn = (id, up) => (R.has('card', id) ? cardName({ id, up }) : 'a lost card');
+      const say = { c: (id, up, n) => `+ ${cn(id, up)}${n > 1 ? ` ×${n}` : ''}`, u: (id) => `${cn(id, 0)} upgraded`, x: (id, up) => `− ${cn(id, up)}`, r: (id) => `+ ${R.has('relic', id) ? R.relic(id).name : 'a lost relic'}`, q: (id) => `+ ${R.has('equip', id) ? R.equip(id).name : 'lost equipment'}` };
+      let act = 0;
+      if (!e.floor) out.append(h('p', { class: 'dim center' }, 'This run ended before the first step.'));
+      else if (e.hist.length < e.floor) out.append(h('p', { class: 'dim center' }, 'The first floors of this run were played before the journey was recorded.'));
+      for (const f of e.hist) {
+        if (f.a !== act) { act = f.a; out.append(h('div', { class: 'acthead' }, `${ACTS[act - 1].sub} · ${ACTS[act - 1].name}`)); }
+        const what = f.f ? foeNames(f.f) : f.e && R.has('event', f.e) ? R.event(f.e).title : '';
+        const gains = (f.g || []).filter(([k]) => say[k]);
+        out.append(h('div', { class: 'lrow' }, h('div', { class: 'socket' }, icon('n_' + f.t)),
+          h('div', { class: 'grow' }, h('b', null, `${f.n}. ${what || NAME[f.t]}`), what ? h('div', { class: 'dim' }, NAME[f.t]) : null,
+            gains.length ? h('div', { class: 'gains' }, gains.map(([k, ...a]) => h('div', { class: k === 'x' ? 'lost' : '' }, say[k](...a)))) : null),
+          f.h !== undefined ? h('div', { class: 'dim' }, `${Math.max(0, f.h)} HP`) : null));
+      }
+      return out;
+    },
+  };
+  const kinds = details ? [['deck', `Deck (${e.deck.length})`], ['items', 'Relics'], ['journey', 'Journey']] : [];
+  let cur = 'deck';
+  const draw = () => {
+    tabs.innerHTML = ''; body.innerHTML = '';
+    for (const [k, n] of kinds) tabs.append(h('button', { class: 'tab' + (cur === k ? ' on' : ''), onclick: () => { cur = k; draw(); } }, n));
+    body.append(details ? views[cur]() : h('p', { class: 'dim center' }, 'This run was finished before full run details were saved, so its deck and relics are unknown. Runs you finish from now on keep everything.'));
+  };
+  draw();
+  stacked((back) => sheet(R.char(e.char).name, h('div', null, head, tabs, body), { onClose: back }));
 }

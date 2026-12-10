@@ -16,6 +16,7 @@ export function save() {
   if (!r) return;
   if (G.battle && r.screen.type === 'combat') r.battle = G.battle.s;
   if (r.screen.type === 'death' || r.screen.type === 'victory') return;
+  if (r.pos && r.hist && r.hist.length) r.hist[r.hist.length - 1].h = r.hp;
   store(KEY, r);
   flushMeta();
 }
@@ -37,6 +38,8 @@ export function resume() {
 }
 
 // ---------- helpers ----------
+/** Jot something down on the current floor's line in the run history. */
+function note(...x) { const r = G.run, l = r && r.pos && r.hist && r.hist[r.hist.length - 1]; if (l) (l.g ||= []).push(x); }
 let uidCounter = 0;
 export function cardUid() { return 'd' + Date.now().toString(36) + (uidCounter++).toString(36); }
 const mk = (id, up = 0) => ({ u: cardUid(), id, up: up ? 1 : 0 });
@@ -55,7 +58,7 @@ export function newRun(charId, vigil = 0, omens = []) {
     relics: [{ id: ch.relic, data: {} }],
     equip: { weapon: null, armor: null, charm: null },
     draughts: vigil >= 6 ? [] : ['ghoulblood'],
-    map: null, pos: null, bossId: null,
+    map: null, pos: null, bossId: null, hist: [],
     screen: { type: 'actIntro' }, queue: [], after: null,
     cnt: { fights: 0, removes: 0, rarePity: 0, draughtChance: 40, lastEnc: [], lastElite: null, eventsSeen: [] },
     stats: { floors: 0, kills: 0, bossesKilled: 0, elitesKilled: 0, damageDealt: 0, goldEarned: 0, cardsPlayed: 0, startedAt: Date.now() },
@@ -94,6 +97,7 @@ export function enterNode(node) {
   r.stats.floors++;
   const t = node.boss ? 'boss' : node.type;
   r.after = null;
+  (r.hist ||= []).push({ a: r.act, n: r.stats.floors, t });
   if (t === 'fight') startFight(pickEncounter('normal'), 'normal');
   else if (t === 'elite') startFight(pickEncounter('elite'), 'elite');
   else if (t === 'boss') startFight({ id: r.bossId, foes: [r.bossId] }, 'boss');
@@ -102,6 +106,7 @@ export function enterNode(node) {
   else if (t === 'treasure') r.screen = { type: 'treasure', relic: randomRelicId(rng.weighted(r.rng.reward, [['common', 50], ['uncommon', 35], ['rare', 15]])), opened: false };
   else if (t === 'event') r.screen = { type: 'event', id: pickEvent(), page: 'start' };
   else if (t === 'shrine') r.screen = { type: 'event', id: 'shrine_' + r.char, page: 'start' };
+  if (r.screen.type === 'event') r.hist[r.hist.length - 1].e = r.screen.id;
   save();
 }
 
@@ -135,6 +140,7 @@ export function startFight(enc, kind, extra = {}) {
   G.battle = Battle.create(r, enc, rng.ri(r.rng.combat, 1, 2 ** 30));
   r.screen = { type: 'combat', kind, ...extra };
   r.battle = G.battle.s;
+  if (r.pos && r.hist && r.hist.length) r.hist[r.hist.length - 1].f = enc.foes;
   for (const f of G.battle.s.foes) markSeen('foes', f.id);
 }
 
@@ -195,7 +201,7 @@ function victory() {
 export function abandonRun() {
   const r = G.run;
   if (!r) return;
-  const msgs = recordRun(r, false);
+  const msgs = recordRun(r, false, true);
   r.screen = { type: 'death', msgs, abandoned: true };
   G.battle = null;
   abandonSave();
@@ -270,6 +276,7 @@ export function gainRelic(id) {
   const r = G.run;
   if (ownedRelic(id)) return;
   r.relics.push({ id, data: {} });
+  note('r', id);
   markSeen('relics', id);
   const d = R.relic(id);
   if (d.pickup) d.pickup(r, eventApi());
@@ -278,16 +285,20 @@ export function addCard(c) {
   const r = G.run;
   const times = r.omens.includes('hoarder') && !['curse', 'status'].includes(R.card(c.id).type) ? 3 : 1;
   for (let i = 0; i < times; i++) r.deck.push(i === 0 ? c : { ...c, u: cardUid() });
+  note('c', c.id, c.up ? 1 : 0, times);
   markSeen('cards', c.id);
 }
 export function addCurse() {
   const ids = ['doubt', 'regret', 'gnawing_rot', 'leaden_dread', 'vow_of_silence'];
-  G.run.deck.push(mk(rng.pick(G.run.rng.event, ids)));
+  const c = mk(rng.pick(G.run.rng.event, ids));
+  G.run.deck.push(c);
+  note('c', c.id, 0, 1);
 }
 export function canTakeDraught() { return G.run.draughts.length < draughtSlots(); }
 export function equipItem(id) {
   const d = R.equip(id);
   G.run.equip[d.slot] = { id };
+  note('q', id);
 }
 
 // ---------- rewards screen ----------
@@ -351,12 +362,14 @@ export function applyPick(mode, uids) {
     const i = r.deck.findIndex((c) => c.u === u);
     if (i < 0) continue;
     const c = r.deck[i];
-    if (mode === 'upgrade') c.up = 1;
-    else if (mode === 'remove' || mode === 'removeCurse') r.deck.splice(i, 1);
-    else if (mode === 'duplicate') r.deck.push({ ...c, u: cardUid() });
+    if (mode === 'upgrade') { c.up = 1; note('u', c.id); }
+    else if (mode === 'remove' || mode === 'removeCurse') { r.deck.splice(i, 1); note('x', c.id, c.up ? 1 : 0); }
+    else if (mode === 'duplicate') { r.deck.push({ ...c, u: cardUid() }); note('c', c.id, c.up ? 1 : 0, 1); }
     else if (mode === 'transform') {
       const pool = classPool('any').filter((d) => d.id !== c.id);
-      r.deck.splice(i, 1, mk(rng.pick(r.rng.event, pool).id));
+      const nc = mk(rng.pick(r.rng.event, pool).id);
+      r.deck.splice(i, 1, nc);
+      note('x', c.id, c.up ? 1 : 0); note('c', nc.id, 0, 1);
     }
   }
 }
@@ -469,7 +482,7 @@ export function eventApi() {
     rnd: () => rng.rnd(r.rng.event),
     ri: (a, b) => rng.ri(r.rng.event, a, b),
     classCards: (rarity, n) => classCards(rarity, n),
-    upgradeRandom: (n) => { const ups = rng.shuffle(r.rng.event, r.deck.filter(isUpgradable)); for (const c of ups.slice(0, n)) c.up = 1; },
+    upgradeRandom: (n) => { const ups = rng.shuffle(r.rng.event, r.deck.filter(isUpgradable)); for (const c of ups.slice(0, n)) { c.up = 1; note('u', c.id); } },
   };
 }
 export function chooseEvent(i) {

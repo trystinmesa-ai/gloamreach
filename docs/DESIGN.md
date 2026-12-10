@@ -1,4 +1,4 @@
-# GLOAMREACH — Game Design Document
+# THE LAST LANTERN — Game Design Document
 
 > A dark-fantasy roguelike deckbuilder for iPhone (installable PWA). Portrait, touch-only, pixel art.
 

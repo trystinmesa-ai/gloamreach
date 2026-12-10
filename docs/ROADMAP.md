@@ -98,3 +98,8 @@ Status legend: ✅ done & tested · 🟡 built, needs more testing/tuning · ⬜
 - ✅ Vigils rebuilt: ten named rules. Strong-bot win rate ≈ 43% base → 17% at Vigil 7 → 5% at Vigil 10; picking cards at random roughly a third as good
 - ✅ Heroes, enemies, Veil/Exposed timing, boss relics tuned
 - ⬜ Next: play-test feedback from real people
+
+## v0.13.0 — The Last Lantern
+- ✅ Renamed from Gloamreach to **The Last Lantern** (home-screen name "Last Lantern"). "Gloamreach" stays as the name of the land; the repo, URL and `gloam.*` save keys are unchanged.
+- ✅ Compendium → History: tap a run for its deck, relics, equipment and floor-by-floor journey (`runSheet` in overlays.js; saved by `runDetails` in meta.js from `run.hist`). Runs finished before this version have no details.
+- ⬜ New app icon: four ideas mocked up, waiting on a pick

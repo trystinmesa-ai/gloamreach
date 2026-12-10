@@ -73,8 +73,22 @@ export function markSeen(kind, id) { const s = getMeta().seen[kind]; if (!s[id])
 /** Persist meta if discoveries changed (called by the run's autosave). */
 export function flushMeta() { if (dirty) { dirty = false; saveMeta(); } }
 
+/** Everything worth looking back on, small enough to keep for every run in the history. */
+function runDetails(run, won, abandoned) {
+  const s = run.stats, foes = !won && !abandoned && run.battle ? run.battle.foes.filter((f) => !f.dead).map((f) => f.id) : [];
+  const hist = (run.hist || []).map((x) => ({ ...x }));
+  if (!won && !abandoned && hist.length) hist[hist.length - 1].h = 0;
+  return {
+    abandoned: abandoned || undefined, foes, omens: run.omens, hp: won || abandoned ? run.hp : 0, maxHp: run.maxHp, gold: run.gold,
+    deck: run.deck.map((c) => (c.up ? [c.id, 1] : [c.id])), relics: run.relics.map((x) => x.id),
+    equip: Object.values(run.equip).filter(Boolean).map((x) => x.id), draughts: run.draughts.slice(),
+    kills: s.kills, elites: s.elitesKilled, cards: s.cardsPlayed, earned: s.goldEarned, mins: Math.max(1, Math.round((Date.now() - s.startedAt) / 60000)),
+    hist,
+  };
+}
+
 /** Record the end of a run. Returns a list of unlock messages. */
-export function recordRun(run, won) {
+export function recordRun(run, won, abandoned = false) {
   const m = getMeta();
   const msgs = [];
   const before = { chars: CHAR_ORDER.filter(charUnlocked), tier: bondTier(run.char), omens: omensUnlocked() };
@@ -97,7 +111,7 @@ export function recordRun(run, won) {
   const NAMES = { gravecaller: 'Sable, the Gravecaller', twiceborn: 'Ysolde, the Twice-Born', diviner: 'Marrow, the Bone Diviner' };
   for (const c of CHAR_ORDER) if (charUnlocked(c) && !before.chars.includes(c)) msgs.push(`New character: ${NAMES[c] || c}!`);
   if (won && !before.omens) msgs.push('Omens unlocked: optional challenge modifiers.');
-  m.log.unshift({ char: run.char, won, floor: run.stats.floors, act: run.act, vigil: run.vigil, t: Date.now() });
+  m.log.unshift({ char: run.char, won, floor: run.stats.floors, act: run.act, vigil: run.vigil, t: Date.now(), ...runDetails(run, won, abandoned) });
   m.log = m.log.slice(0, 30);
   saveMeta();
   return msgs.filter(Boolean);

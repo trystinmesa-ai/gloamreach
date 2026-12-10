@@ -50,7 +50,7 @@ export function renderTitle(root, go, nav) {
   }
   const st = getMeta().stats;
   root.append(screen('title',
-    h('div', { class: 'logo' }, h('div', { class: 'word' }, 'Gloamreach'), rule(), h('div', { class: 'motto' }, 'The sun is dead. Long live the dark.')),
+    h('div', { class: 'logo' }, h('div', { class: 'word' }, h('small', null, 'The Last'), 'Lantern'), rule(), h('div', { class: 'motto' }, 'The sun is dead. Long live the dark.')),
     camp, menu,
     h('div', { class: 'title-foot' }, st.runs ? [h('span', null, `${st.runs} run${st.runs === 1 ? '' : 's'}`), h('i'), h('span', null, `${st.wins} victor${st.wins === 1 ? 'y' : 'ies'}`)] : 'Share → Add to Home Screen to install')));
 }
