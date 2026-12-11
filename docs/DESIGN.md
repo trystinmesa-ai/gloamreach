@@ -74,7 +74,7 @@ The last monk of a bell-tower that rang the sun down. He hears the world in thre
 ### 4.3 Sable, the Gravecaller — *minions & sacrifice* (HP 64, unlock: beat Act 1 boss)
 A gravedigger's daughter who learned the dead would answer if you paid them in blood.
 - **Thralls** (up to 4) stand in front of her. They **attack the marked enemy** at end of turn and **soak**
-  enemy attack damage before you do.
+  enemy attack damage before her Block and HP do, one after another, across every hit of a multi-hit attack.
 - Many cards cost **HP** in addition to energy; **Sacrifice** destroys a thrall for an effect.
 - Builds: **Legion** (wide board, scale with thrall count), **Ossuary** (death triggers, Wisps),
   **One Big Ghoul** (feed one thrall), **Blood Rite** (HP as a resource with healing).

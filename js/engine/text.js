@@ -33,7 +33,7 @@ export const GLOSSARY = {
   Resonance: 'Bonus when this card\'s glyph matches the last card played.',
   Triad: 'Root, Gale and Ember played in a row ring the Bell: 4 damage to ALL enemies and draw 1.',
   Toll: 'Consumes Cadence.',
-  Thrall: 'A minion. Attacks the marked enemy at end of turn and absorbs attack damage aimed at you.',
+  Thrall: 'A minion. Attacks the marked enemy at end of turn and takes enemy attack damage before your Block and HP do.',
   Summon: 'Raise a Thrall (max 4).',
   Sacrifice: 'Destroy your front Thrall for an effect.',
   Flip: 'Turn a two-faced card to its other face. Costs 1 Reflection.',

@@ -189,7 +189,7 @@ export function showStatusInfo(ent, isPlayer) {
     body.append(h('div', { class: 'row st-row' }, glyph(d.icon), h('div', null, h('b', null, `${d.name}${d.power && n === 1 ? '' : ' ' + n}`), h('div', { html: richText(desc) }))));
   }
   if (isPlayer && G.run.char === 'gravecaller' && ent.mech.thralls && ent.mech.thralls.length) {
-    body.append(h('div', { class: 'dim' }, 'Thralls take hits before you, front to back. Damage left over carries on to the next one, then to you.'));
+    body.append(h('div', { class: 'dim' }, 'Thralls take hits before you, front to back. Damage left over carries on to the next one, then to your Block, then to your HP.'));
   }
   sheet(isPlayer ? 'You' : 'Enemy', body);
 }

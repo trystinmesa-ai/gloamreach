@@ -278,7 +278,7 @@ function syncThralls(list) {
 function markDoomed() {
   if (!ui.thr.size) return;
   const b = ui.b, hidden = G.run.relics.some((r) => R.relic(r.id).hidesIntent);
-  let dmg = -b.p.block;
+  let dmg = 0; // Thralls fall before Block is touched
   if (!hidden && b.s.phase === 'player') for (const f of b.foes) for (const it of b.intent(f)) if (it.t === 'atk') dmg += it.v * (it.hits || 1);
   for (const r of ui.thr.values()) { r.el.classList.toggle('doomed', !hidden && dmg >= r.hp); dmg -= r.hp; }
 }

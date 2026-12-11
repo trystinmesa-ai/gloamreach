@@ -126,3 +126,6 @@ Status legend: ✅ done & tested · 🟡 built, needs more testing/tuning · ⬜
 - ✅ All 185 card pictures redrawn, one composition per card (both faces of two-faced cards). Baked to assets/cards/ by gloam-artlab/forge (cardobj.js, cards.js, cards.html); index in `CARD_SHEETS` (js/art/atlas.js)
 - ✅ Character select spells out every rule the chosen Vigil adds
 - ✅ Omens (Glass Soul, Hoarder's Curse, Cursed Birth, Elite Hunt) removed
+
+## v0.16.1 — Thralls always fall first
+- ✅ Enemy damage order is now Thralls (front to back, carrying over, across every hit) → Block → HP. Before, Sable's Block was spent ahead of her Thralls

@@ -71,9 +71,9 @@ R.add('char', [{
   starter: ['grave_strike', 'grave_strike', 'grave_strike', 'grave_strike', 'bone_ward', 'bone_ward', 'bone_ward', 'bone_ward', 'raise_dead', 'offering'],
   relic: 'grave_lantern',
   unlock: { text: 'Defeat an Act I boss.', key: 'act1boss' },
-  passive: { name: 'Thralls', text: 'Up to 4 [Thrall]s. At end of turn they attack the marked enemy. Enemy attacks cut through your Thralls front to back before they reach you.' },
+  passive: { name: 'Thralls', text: 'Up to 4 [Thrall]s. At end of turn they attack the marked enemy. Enemy attacks always hit your Thralls first, one after another. Only damage left over reaches your Block, then your HP.' },
   setup(g) { g.p.mech = { thralls: [], graves: [], n: 0 }; },
-  // a blow runs down the line: the front Thrall takes what it can, the next takes what is left, and only then Sable
+  // a blow runs down the line: the front Thrall takes what it can, the next takes what is left, and only then Sable's Block and HP (see Battle.hit)
   absorb(g, dmg) {
     let spill = false;
     for (let guard = 0; dmg > 0 && guard < 20; guard++) {
